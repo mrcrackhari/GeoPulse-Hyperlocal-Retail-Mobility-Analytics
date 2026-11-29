@@ -19,3 +19,12 @@ Output contract: `data/processed/h3_hexbins/` → `RAW.H3_HEXBINS` (Contract 9.4
 Command:
 ```bash
 python -m src.spatial.hexagon_aggregation --in data/raw/gps_pings.parquet --out data/processed/h3_hexbins --res 8 --driver-memory 4g --audit
+```
+
+## Snowflake Load Verification (Day 13)
+
+- **Loader command:** `python -m src.ingestion.load_raw_data --table H3_HEXBINS --path data/processed/h3_hexbins`
+- **Verifier command:** `python -m src.spatial.verify_h3_load --path data/processed/h3_hexbins`
+- **Local Parquet baseline:** `8` files, `625,751` rows, `9,999,996` total pings (`7,333,332` weekday / `2,666,664` weekend), Contract 9.4 schema **PASS**
+- **Sample hexes captured:** `8860147b51fffff`, `8860145467fffff`, `88618965abfffff`
+- **Status:** Local Parquet verified ready for `RAW.H3_HEXBINS`; live Snowflake load & count check skipped cleanly (`src.ingestion` and `.env` Snowflake credentials pending Member 1 merge — `TODO(contract)`).
