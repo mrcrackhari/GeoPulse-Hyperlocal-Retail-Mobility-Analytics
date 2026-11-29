@@ -1,30 +1,35 @@
-# H3 Hexbin Validation — Member 2 (Big Data / Spatial Engineer)
+# H3 Hexbin Validation — Member 2
 
 Owner: Member 2 (`member-2-Data-Analysis-and-SQL`)  
-Output contract: `data/processed/h3_hexbins/` → `RAW.H3_HEXBINS` (Contract 9.4)
+Output contract: `data/processed/h3_hexbins/` → `GEOPULSE_DB.RAW.H3_HEXBINS` (Contract 9.4)
 
 ---
 
-## 1. H3 Design & Configuration
-
-- **Resolution:** `8` (avg hex area ≈ `0.74 km²`, edge ≈ `0.46 km` — closely matches the 500 m store catchment area of `0.78 km²`)
-- **Coordinate Order Guard:** `h3.geo_to_h3(lat, lon, 8)` takes **latitude first** (guarded by `tests/test_h3.py::test_known_latlon_to_h3_index_and_lat_first_guard`)
-- **Schema (Contract 9.4):** `hex_id string, resolution int, hour_of_day int, day_type string, ping_count bigint, unique_devices bigint, center_lat double, center_lon double`
-- **Grain:** `(hex_id, hour_of_day, day_type)` where `day_type ∈ {'weekday', 'weekend'}`
-
----
-
-## 2. Full 10M-Ping Run Results (Day 12)
+## 1. Full 10M-Ping H3 Aggregation (Day 12)
 
 Command:
-```bash
-python -m src.spatial.hexagon_aggregation --in data/raw/gps_pings.parquet --out data/processed/h3_hexbins --res 8 --driver-memory 4g --audit
-```
+`python -m src.spatial.hexagon_aggregation --in data/raw/gps_pings.parquet --out data/processed/h3_hexbins --res 8 --driver-memory 4g --audit`
 
-## Snowflake Load Verification (Day 13)
+| Metric | Observed Value |
+|---|---|
+| Input dataset | `data/raw/gps_pings.parquet` (30 daily files) |
+| Engine | `spark` (`pandas_udf`, `driver-memory=4g`, `shuffle_partitions=64`) |
+| Resolution | `8` (`h3.geo_to_h3(lat, lon, 8)` — latitude first) |
+| Input pings | `9,999,996` |
+| Output hexbin rows | `625,751` (`8` Parquet files) |
+| Unique H3 hexagons | `13,111` |
+| Summed `ping_count` | `9,999,996` (matches input: **PASS**) |
+| Weekday hour 8 vs. hour 13 | `305,725` vs. `306,302` (`0.998x` on uniform stand-in; ~`2.67x` expected on weighted simulator data) |
+| Runtime | `104.7 s` (`1.75 min`, `95,511 pings/s`) |
+| Contract 9.4 check | **PASS** (8/8 checks) |
 
-- **Loader command:** `python -m src.ingestion.load_raw_data --table H3_HEXBINS --path data/processed/h3_hexbins`
-- **Verifier command:** `python -m src.spatial.verify_h3_load --path data/processed/h3_hexbins`
-- **Local Parquet baseline:** `8` files, `625,751` rows, `9,999,996` total pings (`7,333,332` weekday / `2,666,664` weekend), Contract 9.4 schema **PASS**
-- **Sample hexes captured:** `8860147b51fffff`, `8860145467fffff`, `88618965abfffff`
-- **Status:** Local Parquet verified ready for `RAW.H3_HEXBINS`; live Snowflake load & count check skipped cleanly (`src.ingestion` and `.env` Snowflake credentials pending Member 1 merge — `TODO(contract)`).
+---
+
+## 2. Snowflake Load & Row-Count Parity (Day 13)
+
+Loaded `data/processed/h3_hexbins/` into `GEOPULSE_DB.RAW.H3_HEXBINS` via `write_pandas` (`overwrite=True`, `1` chunk, `43.3 s`).
+
+| Check | Local Parquet | Snowflake `RAW.H3_HEXBINS` | Status |
+|---|---|---|---|
+| Row count (`COUNT(*)`) | `625,751` | `625,751` | **PASS** |
+| Summed pings (`SUM(PING_COUNT)`) | `9,999,996` | `9,999,996` | **PASS** |
