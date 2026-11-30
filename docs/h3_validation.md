@@ -33,3 +33,24 @@ Loaded `data/processed/h3_hexbins/` into `GEOPULSE_DB.RAW.H3_HEXBINS` via `write
 |---|---|---|---|
 | Row count (`COUNT(*)`) | `625,751` | `625,751` | **PASS** |
 | Summed pings (`SUM(PING_COUNT)`) | `9,999,996` | `9,999,996` | **PASS** |
+---
+
+## 3. Sanity Validation & 3-Hex Cross-Check (Day 14)
+
+Verified `GEOPULSE_DB.RAW.H3_HEXBINS` directly against local Parquet (`data/processed/h3_hexbins/`).
+
+### Breakdown by `day_type`
+
+| `day_type` | Snowflake Rows | Local & Snowflake `SUM(PING_COUNT)` | Share of Pings | Status |
+|---|---|---|---|---|
+| `weekday` | `313,225` | `7,333,332` | `73.33%` (22/30 days) | **PASS** |
+| `weekend` | `312,526` | `2,666,664` | `26.67%` (8/30 days) | **PASS** |
+| **Total** | **`625,751`** | **`9,999,996`** | **`100.00%`** | **PASS** |
+
+### 3 Sample Hexagons (Local Parquet vs. Snowflake)
+
+| `hex_id` | Local Rows (24h × 2) | Snowflake Rows | Local `SUM(ping_count)` | Snowflake `SUM(PING_COUNT)` | Match |
+|---|---|---|---|---|---|
+| `8860145467fffff` | `48` | `48` | `839` | `839` | **PASS** |
+| `8860147b51fffff` | `48` | `48` | `826` | `826` | **PASS** |
+| `88618965abfffff` | `48` | `48` | `758` | `758` | **PASS** |
