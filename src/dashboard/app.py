@@ -72,7 +72,7 @@ st.markdown(
 
 def main() -> None:
     st.title("GeoPulse Hyperlocal Retail Mobility Analytics")
-    st.caption("Day 10 Visualization Lead - EDA Findings Summary, Hotspot Map & Staging Readiness")
+    st.caption("Day 11 Visualization Lead - Mart-First Loader Hook, Peak Uplift & EDA Readiness")
 
     with st.sidebar:
         st.header("Filters")
@@ -113,7 +113,7 @@ def main() -> None:
             key="min_dwell",
         )
 
-    hourly_df, stores_df, staging_counts, source_status = load_mobility_data(
+    hourly_df, stores_df, layer_counts, source_status = load_mobility_data(
         store_filter=selected_store,
         zone_filter=selected_zone,
         min_dwell_mins=min_dwell,
@@ -128,15 +128,15 @@ def main() -> None:
     st.markdown(f'<div class="status-banner">{source_status}</div>', unsafe_allow_html=True)
     st.markdown(
         f'<div class="insight-banner"><strong>Key Takeaway:</strong> Peak activity hits at '
-        f'<strong>{summary["peak_hour"]}</strong> ({summary["peak_pings"]}) on <strong>{day_type}s</strong>; '
-        f'top engagement leader in view: <strong>{summary["top_store"]}</strong>.</div>',
+        f'<strong>{summary["peak_hour"]}</strong> ({summary["peak_pings"]}, {summary["peak_delta_text"]}) '
+        f'on <strong>{day_type}s</strong>; top engagement leader in view: <strong>{summary["top_store"]}</strong>.</div>',
         unsafe_allow_html=True,
     )
 
     col1, col2, col3, col4 = st.columns(4)
     col1.metric("Window GPS Pings", summary["window_pings"], f"{day_type} | {window_mode}")
     col2.metric("Filtered Footfall", summary["filtered_footfall"], summary["store_count"])
-    col3.metric("Peak Hour", summary["peak_hour"], summary["peak_pings"])
+    col3.metric("Peak Hour", summary["peak_hour"], summary["peak_delta_text"])
     col4.metric("Avg Store Dwell", summary["avg_dwell"], summary["avg_engagement"])
 
     tab_overview, tab_map, tab_stores, tab_drilldown, tab_zones, tab_eda, tab_pipeline = st.tabs([
@@ -283,42 +283,46 @@ def main() -> None:
             st.dataframe(zone_df, width="stretch", hide_index=True)
 
     with tab_eda:
-        st.subheader("Day 10 Exploratory Data Analysis Summary")
+        st.subheader("Exploratory Data Analysis Summary")
         top_zone_text = (
             f"{zone_df.iloc[0]['zone']} ({int(zone_df.iloc[0]['total_footfall']):,} footfall)"
             if not zone_df.empty else "N/A"
         )
         st.markdown(
             f"""
-            * **Active Profile & Window:** `{day_type}` across `{window_mode}` with `{summary["window_pings"]}` total GPS pings and peak hour at `{summary["peak_hour"]}`.
+            * **Active Profile & Window:** `{day_type}` across `{window_mode}` with `{summary["window_pings"]}` total GPS pings and peak hour at `{summary["peak_hour"]}` (`{summary["peak_delta_text"]}`).
             * **Top Engagement Store:** `{summary["top_store"]}` leads engagement in the current view (`{summary["store_count"]}`, average dwell `{summary["avg_dwell"]}`).
             * **Leading Zone in View:** `{top_zone_text}`.
-            * **Documentation File:** Saved at `docs/day10_eda_summary.md` for sprint review and team handoff.
+            * **Documentation File:** Saved at `docs/ed_summary.md` for sprint review and team handoff.
             """
         )
 
     with tab_pipeline:
-        st.subheader("Snowflake & dbt Staging Readiness")
+        st.subheader("Snowflake & dbt Pipeline Readiness")
         pipeline_df = pd.DataFrame({
             "Component": [
+                "GEOPULSE_DB.MARTS.fct_store_mobility",
                 "GEOPULSE_DB.RAW.stg_gps_pings",
                 "GEOPULSE_DB.RAW.stg_stores",
                 "Dashboard Data Loader",
             ],
             "Loaded Rows": [
-                staging_counts["stg_gps_pings_rows"],
-                staging_counts["stg_stores_rows"],
+                layer_counts["marts_rows"],
+                layer_counts["stg_gps_pings_rows"],
+                layer_counts["stg_stores_rows"],
                 len(stores_df),
             ],
             "Status": [
+                "Mart-First Probe Active (Day 11)",
                 "View Built (Day 3)",
                 "View Built (Day 3)",
-                "Day 10 EDA Summary & Map Active",
+                "Day 11 Peak Uplift & Mart Probe Active",
             ],
             "Next Step": [
+                "Populate mart table/view in Snowflake",
                 "Query live pings when loaded",
                 "Query live stores when loaded",
-                "Swap in final MARTS models",
+                "Validate live mart metrics end-to-end",
             ],
         })
         st.dataframe(pipeline_df, width="stretch", hide_index=True)

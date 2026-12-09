@@ -72,10 +72,14 @@ def _enrich_store_metrics(df: pd.DataFrame) -> pd.DataFrame:
 
 
 @st.cache_data(ttl=120, show_spinner=False)
-def _fetch_snowflake_staging() -> tuple[pd.DataFrame | None, pd.DataFrame | None, dict[str, int], str]:
-    counts = {"stg_gps_pings_rows": 0, "stg_stores_rows": 0}
+def _fetch_snowflake_layers() -> tuple[pd.DataFrame | None, pd.DataFrame | None, dict[str, int], str]:
+    counts = {
+        "marts_rows": 0,
+        "stg_gps_pings_rows": 0,
+        "stg_stores_rows": 0,
+    }
     if not _has_snowflake_env():
-        return None, None, counts, "Snowflake env vars not set; using Day 9 spatial profile fallback"
+        return None, None, counts, "Snowflake env vars not set; using Day 11 profile fallback"
 
     try:
         import snowflake.connector
@@ -87,9 +91,16 @@ def _fetch_snowflake_staging() -> tuple[pd.DataFrame | None, pd.DataFrame | None
             role=os.getenv("SNOWFLAKE_ROLE", "ACCOUNTADMIN").strip(),
             warehouse=os.getenv("SNOWFLAKE_WAREHOUSE", "GEOPULSE_WH").strip(),
             database=os.getenv("SNOWFLAKE_DATABASE", "GEOPULSE_DB").strip(),
-            schema=os.getenv("SNOWFLAKE_SCHEMA", "RAW").strip(),
+            schema=os.getenv("SNOWFLAKE_SCHEMA", "MARTS").strip(),
         )
         try:
+            try:
+                mart_df = _normalize_columns(
+                    pd.read_sql("SELECT * FROM GEOPULSE_DB.MARTS.fct_store_mobility LIMIT 50000", conn)
+                )
+            except Exception:
+                mart_df = pd.DataFrame()
+
             pings_df = _normalize_columns(
                 pd.read_sql("SELECT * FROM GEOPULSE_DB.RAW.stg_gps_pings LIMIT 50000", conn)
             )
@@ -99,12 +110,15 @@ def _fetch_snowflake_staging() -> tuple[pd.DataFrame | None, pd.DataFrame | None
         finally:
             conn.close()
 
+        counts["marts_rows"] = int(len(mart_df))
         counts["stg_gps_pings_rows"] = int(len(pings_df))
         counts["stg_stores_rows"] = int(len(stores_df))
 
-        if pings_df.empty and stores_df.empty:
-            return None, None, counts, "Connected to Snowflake, but staging tables are empty; using fallback"
-        return pings_df, stores_df, counts, "Live Snowflake GEOPULSE_DB.RAW staging data active"
+        if not mart_df.empty:
+            return mart_df, stores_df, counts, "Live Snowflake GEOPULSE_DB.MARTS data active"
+        if not pings_df.empty or not stores_df.empty:
+            return pings_df, stores_df, counts, "Live Snowflake GEOPULSE_DB.RAW staging data active"
+        return None, None, counts, "Connected to Snowflake, but tables are empty; using fallback"
     except Exception as exc:
         return None, None, counts, f"Snowflake fallback active ({type(exc).__name__})"
 
@@ -222,7 +236,7 @@ def load_mobility_data(
     min_dwell_mins: float = 0.0,
     day_type: str = "Weekday",
 ) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, int], str]:
-    _, _, staging_counts, sf_msg = _fetch_snowflake_staging()
+    _, _, layer_counts, sf_msg = _fetch_snowflake_layers()
 
     hourly_df = get_placeholder_hourly_mobility(
         store_filter=store_filter,
@@ -255,11 +269,10 @@ def load_mobility_data(
         f"{sf_msg} | {day_type} | Zone: {zone_filter} | "
         f"Store: {store_filter} | Min Dwell: {min_dwell_mins:.1f}m"
     )
-    return hourly_df, stores_df, staging_counts, status
+    return hourly_df, stores_df, layer_counts, status
 
 
 def get_clean_merged_dataset(day_type: str = "Weekday") -> pd.DataFrame:
-    """Builds a clean store-level + peak-hour summary dataset ready for CSV export or downstream checks."""
     stores_df = get_store_footfall_data(day_type=day_type).copy()
     peak_pings: list[int] = []
     peak_hours: list[str] = []
@@ -286,9 +299,13 @@ def get_mobility_summary(hourly_df: pd.DataFrame, stores_df: pd.DataFrame) -> di
         peak_row = hourly_df.loc[hourly_df["gps_pings"].idxmax()]
         peak_hour = str(peak_row["hour_label"])
         peak_pings = int(peak_row["gps_pings"])
+        avg_pings = float(hourly_df["gps_pings"].mean())
+        uplift_pct = ((peak_pings - avg_pings) / avg_pings * 100.0) if avg_pings > 0 else 0.0
+        peak_delta_text = f"+{uplift_pct:.1f}% vs. window avg"
     else:
         peak_hour = "N/A"
         peak_pings = 0
+        peak_delta_text = "No data"
 
     total_footfall = int(stores_df["estimated_footfall"].sum()) if not stores_df.empty else 0
     avg_dwell = float(stores_df["avg_dwell_mins"].mean()) if not stores_df.empty else 0.0
@@ -304,6 +321,7 @@ def get_mobility_summary(hourly_df: pd.DataFrame, stores_df: pd.DataFrame) -> di
         "window_pings": f"{total_pings:,}",
         "peak_hour": peak_hour,
         "peak_pings": f"{peak_pings:,} pings at peak",
+        "peak_delta_text": peak_delta_text,
         "filtered_footfall": f"{total_footfall:,}",
         "store_count": f"{len(stores_df)} stores in view",
         "avg_dwell": f"{avg_dwell:.1f} min",
