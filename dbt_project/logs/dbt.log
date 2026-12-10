@@ -3189,3 +3189,114 @@ WHERE "device_id" IS NULL
 [0m17:23:34.871443 [debug] [MainThread]: Sending event: {'category': 'dbt', 'action': 'invocation', 'label': 'end', 'context': [<snowplow_tracker.self_describing_json.SelfDescribingJson object at 0x0000021001884DD0>, <snowplow_tracker.self_describing_json.SelfDescribingJson object at 0x0000021023665440>, <snowplow_tracker.self_describing_json.SelfDescribingJson object at 0x00000210236650D0>]}
 [0m17:23:34.871908 [debug] [MainThread]: Flushing usage events
 [0m17:23:36.578200 [debug] [MainThread]: An error was encountered while trying to flush usage events
+[0m13:22:02.536352 [debug] [MainThread]: Sending event: {'category': 'dbt', 'action': 'invocation', 'label': 'start', 'context': [<snowplow_tracker.self_describing_json.SelfDescribingJson object at 0x000001EBB7735BE0>, <snowplow_tracker.self_describing_json.SelfDescribingJson object at 0x000001EBB460D6D0>, <snowplow_tracker.self_describing_json.SelfDescribingJson object at 0x000001EBB9DEBC50>]}
+
+
+============================== 13:22:02.556840 | 4ada1adc-0f84-4957-bda2-07f636d50ed3 ==============================
+[0m13:22:02.556840 [info ] [MainThread]: Running with dbt=1.13.0-b1
+[0m13:22:02.557866 [debug] [MainThread]: running dbt with arguments {'version_check': 'True', 'no_print': 'None', 'maximum_seed_size_mib': '1', 'warn_error_options': 'WarnErrorOptionsV2(error=[], warn=[], silence=[])', 'target_path': 'None', 'static_parser': 'True', 'printer_width': '80', 'write_json': 'True', 'introspect': 'True', 'log_cache_events': 'False', 'empty': 'False', 'cache_selected_only': 'False', 'fail_fast': 'False', 'debug': 'False', 'log_format': 'default', 'partial_parse': 'True', 'send_anonymous_usage_stats': 'True', 'quiet': 'False', 'warn_error': 'None', 'profiles_dir': 'C:\\Users\\TUF\\GeoPulse Hyper-Local Retail Mobility Analytics\\GeoPulse-Hyperlocal-Retail-Mobility-Analytics\\dbt_project', 'invocation_command': 'dbt run --select int_cannibalization', 'hints_enabled': 'True', 'indirect_selection': 'eager', 'use_experimental_parser': 'False', 'use_colors': 'True', 'log_path': 'C:\\Users\\TUF\\GeoPulse Hyper-Local Retail Mobility Analytics\\GeoPulse-Hyperlocal-Retail-Mobility-Analytics\\dbt_project\\logs'}
+[0m13:22:02.558402 [debug] [MainThread]: Tracking: tracking
+[0m13:22:09.389388 [debug] [MainThread]: Snowflake adapter: Setting snowflake.connector to ERROR (file logging only)
+[0m13:22:09.390636 [debug] [MainThread]: Snowflake adapter: Setting botocore to ERROR (file logging only)
+[0m13:22:09.391226 [debug] [MainThread]: Snowflake adapter: Setting boto3 to ERROR (file logging only)
+[0m13:22:16.270154 [debug] [MainThread]: Sending event: {'category': 'dbt', 'action': 'project_id', 'label': '4ada1adc-0f84-4957-bda2-07f636d50ed3', 'context': [<snowplow_tracker.self_describing_json.SelfDescribingJson object at 0x000001EBB7C2EC40>]}
+[0m13:22:16.371782 [debug] [MainThread]: Sending event: {'category': 'dbt', 'action': 'adapter_info', 'label': '4ada1adc-0f84-4957-bda2-07f636d50ed3', 'context': [<snowplow_tracker.self_describing_json.SelfDescribingJson object at 0x000001EBB5D27350>]}
+[0m13:22:16.381094 [info ] [MainThread]: Registered adapter: snowflake=1.12.5
+[0m13:22:17.643494 [debug] [MainThread]: checksum: a51ebfa8ab21d9183453db914e99d7c3fa9dc1599494d9d66466612897169981, vars: {}, profile: geopulse, target: dev, version: 1.13.0b1
+[0m13:22:25.287798 [debug] [MainThread]: Partial parsing enabled: 0 files deleted, 0 files added, 1 files changed.
+[0m13:22:25.288705 [debug] [MainThread]: Partial parsing: updated file: geopulse://models\intermediate\int_cannibalization.sql
+[0m13:22:25.938541 [debug] [MainThread]: Sending event: {'category': 'dbt', 'action': 'load_project', 'label': '4ada1adc-0f84-4957-bda2-07f636d50ed3', 'context': [<snowplow_tracker.self_describing_json.SelfDescribingJson object at 0x000001EBDB7CC050>]}
+[0m13:22:26.202411 [debug] [MainThread]: Wrote artifact WritableManifest to C:\Users\TUF\GeoPulse Hyper-Local Retail Mobility Analytics\GeoPulse-Hyperlocal-Retail-Mobility-Analytics\dbt_project\target\manifest.json
+[0m13:22:26.253234 [debug] [MainThread]: Wrote artifact SemanticManifest to C:\Users\TUF\GeoPulse Hyper-Local Retail Mobility Analytics\GeoPulse-Hyperlocal-Retail-Mobility-Analytics\dbt_project\target\semantic_manifest.json
+[0m13:22:26.406491 [debug] [MainThread]: Wrote artifact OsiDocument to C:\Users\TUF\GeoPulse Hyper-Local Retail Mobility Analytics\GeoPulse-Hyperlocal-Retail-Mobility-Analytics\dbt_project\target\osi_document.json
+[0m13:22:26.463552 [debug] [MainThread]: Sending event: {'category': 'dbt', 'action': 'resource_counts', 'label': '4ada1adc-0f84-4957-bda2-07f636d50ed3', 'context': [<snowplow_tracker.self_describing_json.SelfDescribingJson object at 0x000001EBDCAACD70>]}
+[0m13:22:26.464418 [info ] [MainThread]: Found 4 models, 1 test, 2 sources, 563 macros
+[0m13:22:26.465412 [debug] [MainThread]: Sending event: {'category': 'dbt', 'action': 'runnable_timing', 'label': '4ada1adc-0f84-4957-bda2-07f636d50ed3', 'context': [<snowplow_tracker.self_describing_json.SelfDescribingJson object at 0x000001EBDB8EC2F0>]}
+[0m13:22:26.469142 [info ] [MainThread]: 
+[0m13:22:26.470386 [info ] [MainThread]: Concurrency: 4 threads (target='dev')
+[0m13:22:26.471197 [info ] [MainThread]: 
+[0m13:22:26.472155 [debug] [MainThread]: Acquiring new snowflake connection 'master'
+[0m13:22:26.473969 [debug] [ThreadPool]: Acquiring new snowflake connection 'list_GEOPULSE_DB'
+[0m13:22:26.508285 [debug] [ThreadPool]: Using snowflake connection "list_GEOPULSE_DB"
+[0m13:22:26.509385 [debug] [ThreadPool]: On list_GEOPULSE_DB: show terse schemas in database GEOPULSE_DB
+    limit 10000
+/* {"app": "dbt", "dbt_version": "1.13.0b1", "profile_name": "geopulse", "target_name": "dev", "connection_name": "list_GEOPULSE_DB"} */
+[0m13:22:26.510331 [debug] [ThreadPool]: Opening a new connection, currently in state init
+[0m13:22:29.711991 [debug] [ThreadPool]: SQL status: SUCCESS 4 in 3.202 seconds
+[0m13:22:29.743154 [debug] [ThreadPool]: Acquiring new snowflake connection 'list_GEOPULSE_DB_DBT_STAGING'
+[0m13:22:29.768534 [debug] [ThreadPool]: Using snowflake connection "list_GEOPULSE_DB_DBT_STAGING"
+[0m13:22:29.769435 [debug] [ThreadPool]: On list_GEOPULSE_DB_DBT_STAGING: show objects in GEOPULSE_DB.DBT_STAGING
+    limit 10000
+    
+
+/* {"app": "dbt", "dbt_version": "1.13.0b1", "profile_name": "geopulse", "target_name": "dev", "connection_name": "list_GEOPULSE_DB_DBT_STAGING"} */;
+[0m13:22:29.770160 [debug] [ThreadPool]: Opening a new connection, currently in state init
+[0m13:22:31.540571 [debug] [ThreadPool]: SQL status: SUCCESS 4 in 1.770 seconds
+[0m13:22:31.549610 [debug] [ThreadPool]: Using snowflake connection "list_GEOPULSE_DB_DBT_STAGING"
+[0m13:22:31.550102 [debug] [ThreadPool]: On list_GEOPULSE_DB_DBT_STAGING: show user functions in GEOPULSE_DB.DBT_STAGING
+/* {"app": "dbt", "dbt_version": "1.13.0b1", "profile_name": "geopulse", "target_name": "dev", "connection_name": "list_GEOPULSE_DB_DBT_STAGING"} */
+[0m13:22:31.774565 [debug] [ThreadPool]: SQL status: SUCCESS 0 in 0.224 seconds
+[0m13:22:31.779405 [debug] [MainThread]: Sending event: {'category': 'dbt', 'action': 'runnable_timing', 'label': '4ada1adc-0f84-4957-bda2-07f636d50ed3', 'context': [<snowplow_tracker.self_describing_json.SelfDescribingJson object at 0x000001EBDCB11160>]}
+[0m13:22:31.807596 [debug] [Thread-1 (]: Began running node model.geopulse.int_cannibalization
+[0m13:22:31.809294 [info ] [Thread-1 (]: 1 of 1 START sql view model DBT_STAGING.int_cannibalization .................... [RUN]
+[0m13:22:31.810880 [debug] [Thread-1 (]: Acquiring new snowflake connection 'model.geopulse.int_cannibalization'
+[0m13:22:31.811962 [debug] [Thread-1 (]: Began compiling node model.geopulse.int_cannibalization
+[0m13:22:31.842473 [debug] [Thread-1 (]: Writing injected SQL for node "model.geopulse.int_cannibalization"
+[0m13:22:31.846303 [debug] [Thread-1 (]: Began executing node model.geopulse.int_cannibalization
+[0m13:22:31.931200 [debug] [Thread-1 (]: Writing runtime sql for node "model.geopulse.int_cannibalization"
+[0m13:22:31.935992 [debug] [Thread-1 (]: Using snowflake connection "model.geopulse.int_cannibalization"
+[0m13:22:31.937436 [debug] [Thread-1 (]: On model.geopulse.int_cannibalization: create or replace   view GEOPULSE_DB.DBT_STAGING.int_cannibalization
+  
+  
+  
+  
+  as (
+    
+
+WITH store_visits AS (
+    SELECT DISTINCT
+        store_id,
+        device_id
+    FROM GEOPULSE_DB.DBT_STAGING.stg_ping_store_matches 
+)
+
+SELECT
+    a.store_id AS focal_store_id,
+    b.store_id AS other_store_id,
+    COUNT(DISTINCT a.device_id) AS shared_visitors
+FROM store_visits a
+JOIN store_visits b 
+    ON a.device_id = b.device_id 
+    AND a.store_id != b.store_id
+GROUP BY 
+    a.store_id, 
+    b.store_id
+  )
+/* {"app": "dbt", "dbt_version": "1.13.0b1", "profile_name": "geopulse", "target_name": "dev", "node_id": "model.geopulse.int_cannibalization"} */;
+[0m13:22:31.939287 [debug] [Thread-1 (]: Opening a new connection, currently in state init
+[0m13:22:34.922384 [debug] [Thread-1 (]: SQL status: SUCCESS 1 in 2.983 seconds
+[0m13:22:35.005514 [debug] [Thread-1 (]: Sending event: {'category': 'dbt', 'action': 'run_model', 'label': '4ada1adc-0f84-4957-bda2-07f636d50ed3', 'context': [<snowplow_tracker.self_describing_json.SelfDescribingJson object at 0x000001EBDCB21FD0>]}
+[0m13:22:35.006986 [info ] [Thread-1 (]: 1 of 1 OK created sql view model DBT_STAGING.int_cannibalization ............... [[32mSUCCESS 1[0m in 3.17s]
+[0m13:22:35.009651 [debug] [Thread-1 (]: Finished running node model.geopulse.int_cannibalization
+[0m13:22:35.012881 [debug] [MainThread]: Connection 'master' was properly closed.
+[0m13:22:35.013586 [debug] [MainThread]: Connection 'list_GEOPULSE_DB' was left open.
+[0m13:22:35.014206 [debug] [MainThread]: On list_GEOPULSE_DB: Close
+[0m13:22:35.347193 [debug] [MainThread]: Connection 'list_GEOPULSE_DB_DBT_STAGING' was left open.
+[0m13:22:35.348191 [debug] [MainThread]: On list_GEOPULSE_DB_DBT_STAGING: Close
+[0m13:22:35.585653 [debug] [MainThread]: Connection 'model.geopulse.int_cannibalization' was left open.
+[0m13:22:35.586484 [debug] [MainThread]: On model.geopulse.int_cannibalization: Close
+[0m13:22:35.856940 [info ] [MainThread]: 
+[0m13:22:35.858200 [info ] [MainThread]: Finished running 1 view model in 0 hours 0 minutes and 9.39 seconds (9.39s).
+[0m13:22:35.859997 [debug] [MainThread]: Command end result
+[0m13:22:35.929141 [debug] [MainThread]: Wrote artifact WritableManifest to C:\Users\TUF\GeoPulse Hyper-Local Retail Mobility Analytics\GeoPulse-Hyperlocal-Retail-Mobility-Analytics\dbt_project\target\manifest.json
+[0m13:22:35.935604 [debug] [MainThread]: Wrote artifact SemanticManifest to C:\Users\TUF\GeoPulse Hyper-Local Retail Mobility Analytics\GeoPulse-Hyperlocal-Retail-Mobility-Analytics\dbt_project\target\semantic_manifest.json
+[0m13:22:35.941658 [debug] [MainThread]: Wrote artifact OsiDocument to C:\Users\TUF\GeoPulse Hyper-Local Retail Mobility Analytics\GeoPulse-Hyperlocal-Retail-Mobility-Analytics\dbt_project\target\osi_document.json
+[0m13:22:35.959402 [debug] [MainThread]: Wrote artifact RunExecutionResult to C:\Users\TUF\GeoPulse Hyper-Local Retail Mobility Analytics\GeoPulse-Hyperlocal-Retail-Mobility-Analytics\dbt_project\target\run_results.json
+[0m13:22:35.960172 [info ] [MainThread]: 
+[0m13:22:35.961704 [info ] [MainThread]: [32mCompleted successfully[0m
+[0m13:22:35.962708 [info ] [MainThread]: 
+[0m13:22:35.963776 [info ] [MainThread]: Done. PASS=1 WARN=0 ERROR=0 SKIP=0 NO-OP=0 REUSED=0 TOTAL=1
+[0m13:22:35.966412 [debug] [MainThread]: Command `dbt run` succeeded at 13:22:35.966150 after 33.86 seconds
+[0m13:22:35.967157 [debug] [MainThread]: Sending event: {'category': 'dbt', 'action': 'invocation', 'label': 'end', 'context': [<snowplow_tracker.self_describing_json.SelfDescribingJson object at 0x000001EBDAE3DA70>, <snowplow_tracker.self_describing_json.SelfDescribingJson object at 0x000001EBDCBAA7B0>, <snowplow_tracker.self_describing_json.SelfDescribingJson object at 0x000001EBDCBAA350>]}
+[0m13:22:35.967899 [debug] [MainThread]: Flushing usage events
+[0m13:22:38.335941 [debug] [MainThread]: An error was encountered while trying to flush usage events
