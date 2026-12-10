@@ -72,7 +72,7 @@ st.markdown(
 
 def main() -> None:
     st.title("GeoPulse Hyperlocal Retail Mobility Analytics")
-    st.caption("Day 11 Visualization Lead - Mart-First Loader Hook, Peak Uplift & EDA Readiness")
+    st.caption("Day 12 Visualization Lead - Multi-Store Head-to-Head Comparison, Dwell Delta & Weekend Lift")
 
     with st.sidebar:
         st.header("Filters")
@@ -245,14 +245,19 @@ def main() -> None:
             store_meta = stores_df[stores_df["store_name"] == drill_store].iloc[0]
             store_zone = str(store_meta["zone"])
 
-            d_col1, d_col2, d_col3 = st.columns(3)
+            d_col1, d_col2, d_col3, d_col4 = st.columns(4)
             d_col1.metric(
                 "Store Footfall",
                 f"{int(store_meta['estimated_footfall']):,}",
                 f"{store_meta['footfall_share_pct']}% of filtered view",
             )
-            d_col2.metric("Average Dwell", f"{store_meta['avg_dwell_mins']} min", str(store_meta["dwell_segment"]))
+            d_col2.metric(
+                "Average Dwell",
+                f"{store_meta['avg_dwell_mins']} min",
+                f"{store_meta['dwell_vs_avg_mins']:+.1f}m vs. avg",
+            )
             d_col3.metric("Engagement Index", f"{store_meta['engagement_index']}", f"Zone: {store_zone}")
+            d_col4.metric("Zone Weekend Lift", f"+{store_meta['weekend_lift_pct']}%", str(store_meta["dwell_segment"]))
 
             store_hourly = get_placeholder_hourly_mobility(
                 store_filter=drill_store,
@@ -272,7 +277,29 @@ def main() -> None:
                 drill_store: store_hourly.set_index("hour_label")["gps_pings"],
                 f"{store_zone} Zone Baseline": zone_hourly.set_index("hour_label")["gps_pings"],
             })
-            st.line_chart(benchmark_df, height=300)
+            st.line_chart(benchmark_df, height=280)
+
+            st.subheader("Head-to-Head Multi-Store Hourly Comparison")
+            available_stores = stores_df["store_name"].tolist()
+            default_compare = available_stores[:2] if len(available_stores) >= 2 else available_stores
+            selected_compare_stores = st.multiselect(
+                "Pick Stores to Compare Side by Side",
+                options=available_stores,
+                default=default_compare,
+            )
+            if selected_compare_stores:
+                multi_series: dict[str, pd.Series] = {}
+                for comp_store in selected_compare_stores:
+                    comp_zone = str(stores_df[stores_df["store_name"] == comp_store]["zone"].iloc[0])
+                    comp_hourly = get_placeholder_hourly_mobility(
+                        store_filter=comp_store,
+                        zone_filter=comp_zone,
+                        day_type=day_type,
+                    )
+                    if window_mode == "Peak Hours (17:00-21:00)":
+                        comp_hourly = comp_hourly[comp_hourly["hour"].between(17, 21)]
+                    multi_series[comp_store] = comp_hourly.set_index("hour_label")["gps_pings"]
+                st.line_chart(pd.DataFrame(multi_series), height=280)
 
     with tab_zones:
         st.subheader("Zone-Level Footfall & Engagement Summary")
@@ -313,10 +340,10 @@ def main() -> None:
                 len(stores_df),
             ],
             "Status": [
-                "Mart-First Probe Active (Day 11)",
+                "Mart-First Probe Active (Day 11+)",
                 "View Built (Day 3)",
                 "View Built (Day 3)",
-                "Day 11 Peak Uplift & Mart Probe Active",
+                "Day 12 Multi-Store Comparison & Dwell Delta Active",
             ],
             "Next Step": [
                 "Populate mart table/view in Snowflake",

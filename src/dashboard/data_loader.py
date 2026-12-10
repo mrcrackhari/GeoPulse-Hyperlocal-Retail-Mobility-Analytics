@@ -46,6 +46,11 @@ def _enrich_store_metrics(df: pd.DataFrame) -> pd.DataFrame:
     enriched["engagement_index"] = np.round(
         (enriched["estimated_footfall"] * enriched["avg_dwell_mins"]) / 1000.0, 1
     )
+    network_avg_dwell = float(enriched["avg_dwell_mins"].mean()) if not enriched.empty else 0.0
+    enriched["dwell_vs_avg_mins"] = np.round(enriched["avg_dwell_mins"] - network_avg_dwell, 1)
+    enriched["weekend_lift_pct"] = enriched["zone"].map(
+        lambda z: round((ZONE_PROFILES.get(str(z), {}).get("weekend_boost", 1.10) - 1.0) * 100.0, 1)
+    )
     enriched = enriched.sort_values("estimated_footfall", ascending=False).reset_index(drop=True)
     enriched["footfall_rank"] = enriched.index + 1
     total_ff = float(enriched["estimated_footfall"].sum())
@@ -65,6 +70,8 @@ def _enrich_store_metrics(df: pd.DataFrame) -> pd.DataFrame:
         "estimated_footfall",
         "footfall_share_pct",
         "avg_dwell_mins",
+        "dwell_vs_avg_mins",
+        "weekend_lift_pct",
         "engagement_index",
         "marker_size",
         "marker_color",
@@ -79,7 +86,7 @@ def _fetch_snowflake_layers() -> tuple[pd.DataFrame | None, pd.DataFrame | None,
         "stg_stores_rows": 0,
     }
     if not _has_snowflake_env():
-        return None, None, counts, "Snowflake env vars not set; using Day 11 profile fallback"
+        return None, None, counts, "Snowflake env vars not set; using Day 12 profile fallback"
 
     try:
         import snowflake.connector
