@@ -11,6 +11,7 @@ if str(DASHBOARD_DIR) not in sys.path:
 
 from data_loader import (
     get_clean_merged_dataset,
+    get_daypart_summary,
     get_mobility_summary,
     get_placeholder_hourly_mobility,
     get_store_footfall_data,
@@ -72,7 +73,7 @@ st.markdown(
 
 def main() -> None:
     st.title("GeoPulse Hyperlocal Retail Mobility Analytics")
-    st.caption("Day 12 Visualization Lead - Multi-Store Head-to-Head Comparison, Dwell Delta & Weekend Lift")
+    st.caption("Day 13 Visualization Lead - Daypart Traffic Breakdown & Store Operational Action Matrix")
 
     with st.sidebar:
         st.header("Filters")
@@ -124,6 +125,7 @@ def main() -> None:
 
     summary = get_mobility_summary(hourly_df, stores_df)
     zone_df = get_zone_summary(stores_df)
+    daypart_df = get_daypart_summary(hourly_df)
 
     st.markdown(f'<div class="status-banner">{source_status}</div>', unsafe_allow_html=True)
     st.markdown(
@@ -154,7 +156,12 @@ def main() -> None:
         if hourly_df.empty:
             st.info("No hourly mobility rows match the active filter selection.")
         else:
-            st.line_chart(hourly_df.set_index("hour_label")[["gps_pings"]], height=300)
+            st.line_chart(hourly_df.set_index("hour_label")[["gps_pings"]], height=290)
+
+            st.subheader("Daypart Traffic Share & Average Hourly Pings")
+            if not daypart_df.empty:
+                st.bar_chart(daypart_df.set_index("daypart")[["total_pings", "avg_hourly_pings"]], height=240)
+                st.dataframe(daypart_df, width="stretch", hide_index=True)
 
             st.subheader("Weekday vs. Weekend Hourly Comparison")
             weekday_df = get_placeholder_hourly_mobility(
@@ -175,7 +182,7 @@ def main() -> None:
                 "Weekday": weekday_df.set_index("hour_label")["gps_pings"],
                 "Weekend": weekend_df.set_index("hour_label")["gps_pings"],
             })
-            st.line_chart(compare_df, height=280)
+            st.line_chart(compare_df, height=260)
 
     with tab_map:
         st.subheader("Hyperlocal Retail Mobility Hotspot Map")
@@ -210,7 +217,7 @@ def main() -> None:
         if stores_df.empty:
             st.info("No stores match the current zone or minimum dwell filter.")
         else:
-            st.bar_chart(stores_df.set_index("store_name")[["estimated_footfall", "engagement_index"]], height=300)
+            st.bar_chart(stores_df.set_index("store_name")[["estimated_footfall", "engagement_index"]], height=290)
 
             st.subheader("Dwell Segment Distribution")
             segment_counts = (
@@ -220,6 +227,7 @@ def main() -> None:
             )
             st.bar_chart(segment_counts.set_index("dwell_segment")[["stores"]], height=220)
 
+            st.subheader("Store Performance & Operational Action Matrix")
             display_stores = stores_df.drop(columns=["marker_size", "marker_color"])
             st.dataframe(display_stores, width="stretch", hide_index=True)
 
@@ -258,6 +266,8 @@ def main() -> None:
             )
             d_col3.metric("Engagement Index", f"{store_meta['engagement_index']}", f"Zone: {store_zone}")
             d_col4.metric("Zone Weekend Lift", f"+{store_meta['weekend_lift_pct']}%", str(store_meta["dwell_segment"]))
+
+            st.info(f"Recommended Store Action: {store_meta['recommended_action']}")
 
             store_hourly = get_placeholder_hourly_mobility(
                 store_filter=drill_store,
@@ -315,9 +325,15 @@ def main() -> None:
             f"{zone_df.iloc[0]['zone']} ({int(zone_df.iloc[0]['total_footfall']):,} footfall)"
             if not zone_df.empty else "N/A"
         )
+        top_daypart_text = (
+            f"{daypart_df.sort_values('total_pings', ascending=False).iloc[0]['daypart']} "
+            f"({daypart_df.sort_values('total_pings', ascending=False).iloc[0]['ping_share_pct']}% share)"
+            if not daypart_df.empty else "N/A"
+        )
         st.markdown(
             f"""
             * **Active Profile & Window:** `{day_type}` across `{window_mode}` with `{summary["window_pings"]}` total GPS pings and peak hour at `{summary["peak_hour"]}` (`{summary["peak_delta_text"]}`).
+            * **Dominant Daypart:** `{top_daypart_text}` captures the largest share of traffic in the selected window.
             * **Top Engagement Store:** `{summary["top_store"]}` leads engagement in the current view (`{summary["store_count"]}`, average dwell `{summary["avg_dwell"]}`).
             * **Leading Zone in View:** `{top_zone_text}`.
             * **Documentation File:** Saved at `docs/ed_summary.md` for sprint review and team handoff.
@@ -343,7 +359,7 @@ def main() -> None:
                 "Mart-First Probe Active (Day 11+)",
                 "View Built (Day 3)",
                 "View Built (Day 3)",
-                "Day 12 Multi-Store Comparison & Dwell Delta Active",
+                "Day 13 Daypart Breakdown & Action Matrix Active",
             ],
             "Next Step": [
                 "Populate mart table/view in Snowflake",

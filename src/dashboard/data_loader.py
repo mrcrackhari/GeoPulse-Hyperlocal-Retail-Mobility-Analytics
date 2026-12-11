@@ -24,6 +24,14 @@ ZONE_COLORS: dict[str, str] = {
     "North": "#fb923c",
 }
 
+DAYPART_ORDER: list[str] = [
+    "Morning (06:00-10:59)",
+    "Midday (11:00-14:59)",
+    "Afternoon (15:00-16:59)",
+    "Evening Peak (17:00-20:59)",
+    "Late Night (21:00-05:59)",
+]
+
 
 def _has_snowflake_env() -> bool:
     required = ["SNOWFLAKE_ACCOUNT", "SNOWFLAKE_USER", "SNOWFLAKE_PASSWORD"]
@@ -34,6 +42,30 @@ def _normalize_columns(df: pd.DataFrame) -> pd.DataFrame:
     renamed = df.copy()
     renamed.columns = [str(col).strip().lower() for col in renamed.columns]
     return renamed
+
+
+def _assign_daypart(hour: int) -> str:
+    if 6 <= hour <= 10:
+        return "Morning (06:00-10:59)"
+    if 11 <= hour <= 14:
+        return "Midday (11:00-14:59)"
+    if 15 <= hour <= 16:
+        return "Afternoon (15:00-16:59)"
+    if 17 <= hour <= 20:
+        return "Evening Peak (17:00-20:59)"
+    return "Late Night (21:00-05:59)"
+
+
+def _recommend_store_action(row: pd.Series) -> str:
+    dwell = float(row["avg_dwell_mins"])
+    footfall = int(row["estimated_footfall"])
+    if dwell >= 22.0:
+        return "Flagship Experience & Assisted Selling"
+    if dwell < 15.0 and footfall >= 3200:
+        return "Fast-Lane Checkout & Grab-and-Go Displays"
+    if dwell >= 18.0:
+        return "In-Store Cross-Sell & Loyalty Prompts"
+    return "Targeted Evening Promo & Bundle Offers"
 
 
 def _enrich_store_metrics(df: pd.DataFrame) -> pd.DataFrame:
@@ -51,6 +83,7 @@ def _enrich_store_metrics(df: pd.DataFrame) -> pd.DataFrame:
     enriched["weekend_lift_pct"] = enriched["zone"].map(
         lambda z: round((ZONE_PROFILES.get(str(z), {}).get("weekend_boost", 1.10) - 1.0) * 100.0, 1)
     )
+    enriched["recommended_action"] = enriched.apply(_recommend_store_action, axis=1)
     enriched = enriched.sort_values("estimated_footfall", ascending=False).reset_index(drop=True)
     enriched["footfall_rank"] = enriched.index + 1
     total_ff = float(enriched["estimated_footfall"].sum())
@@ -73,6 +106,7 @@ def _enrich_store_metrics(df: pd.DataFrame) -> pd.DataFrame:
         "dwell_vs_avg_mins",
         "weekend_lift_pct",
         "engagement_index",
+        "recommended_action",
         "marker_size",
         "marker_color",
     ]]
@@ -86,7 +120,7 @@ def _fetch_snowflake_layers() -> tuple[pd.DataFrame | None, pd.DataFrame | None,
         "stg_stores_rows": 0,
     }
     if not _has_snowflake_env():
-        return None, None, counts, "Snowflake env vars not set; using Day 12 profile fallback"
+        return None, None, counts, "Snowflake env vars not set; using Day 13 profile fallback"
 
     try:
         import snowflake.connector
@@ -151,6 +185,7 @@ def _generate_hourly_series(seed: int, day_type: str) -> pd.DataFrame:
     return pd.DataFrame({
         "hour": hours,
         "hour_label": [f"{h:02d}:00" for h in hours],
+        "daypart": [_assign_daypart(h) for h in hours],
         "day_type": day_type,
         "gps_pings": pings,
     })
@@ -177,6 +212,27 @@ def get_store_footfall_data(day_type: str = "Weekday") -> pd.DataFrame:
     })
     raw_df["estimated_footfall"] = np.round(raw_df["base_footfall"] * weekend_factor).astype(int)
     return _enrich_store_metrics(raw_df)
+
+
+def get_daypart_summary(hourly_df: pd.DataFrame) -> pd.DataFrame:
+    if hourly_df.empty:
+        return pd.DataFrame(columns=["daypart", "hours_count", "total_pings", "ping_share_pct", "avg_hourly_pings"])
+
+    grouped = (
+        hourly_df.groupby("daypart", as_index=False)
+        .agg(
+            hours_count=("hour", "count"),
+            total_pings=("gps_pings", "sum"),
+            avg_hourly_pings=("gps_pings", "mean"),
+        )
+    )
+    total_pings = float(grouped["total_pings"].sum())
+    grouped["ping_share_pct"] = (
+        np.round((grouped["total_pings"] / total_pings) * 100.0, 1) if total_pings > 0 else 0.0
+    )
+    grouped["avg_hourly_pings"] = grouped["avg_hourly_pings"].round(0).astype(int)
+    grouped["daypart"] = pd.Categorical(grouped["daypart"], categories=DAYPART_ORDER, ordered=True)
+    return grouped.sort_values("daypart").reset_index(drop=True)
 
 
 def get_zone_summary(stores_df: pd.DataFrame) -> pd.DataFrame:
