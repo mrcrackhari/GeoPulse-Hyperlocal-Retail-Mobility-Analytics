@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import os
 import numpy as np
 import pandas as pd
@@ -78,6 +79,9 @@ def _enrich_store_metrics(df: pd.DataFrame) -> pd.DataFrame:
     enriched["engagement_index"] = np.round(
         (enriched["estimated_footfall"] * enriched["avg_dwell_mins"]) / 1000.0, 1
     )
+    area_sqkm = np.pi * np.square(enriched["catchment_radius_km"])
+    enriched["footfall_density_sqkm"] = np.round(enriched["estimated_footfall"] / area_sqkm, 0).astype(int)
+
     network_avg_dwell = float(enriched["avg_dwell_mins"].mean()) if not enriched.empty else 0.0
     enriched["dwell_vs_avg_mins"] = np.round(enriched["avg_dwell_mins"] - network_avg_dwell, 1)
     enriched["weekend_lift_pct"] = enriched["zone"].map(
@@ -99,6 +103,8 @@ def _enrich_store_metrics(df: pd.DataFrame) -> pd.DataFrame:
         "zone",
         "lat",
         "lon",
+        "catchment_radius_km",
+        "footfall_density_sqkm",
         "dwell_segment",
         "estimated_footfall",
         "footfall_share_pct",
@@ -120,7 +126,7 @@ def _fetch_snowflake_layers() -> tuple[pd.DataFrame | None, pd.DataFrame | None,
         "stg_stores_rows": 0,
     }
     if not _has_snowflake_env():
-        return None, None, counts, "Snowflake env vars not set; using Day 13 profile fallback"
+        return None, None, counts, "Snowflake env vars not set; using Day 14 profile fallback"
 
     try:
         import snowflake.connector
@@ -131,7 +137,7 @@ def _fetch_snowflake_layers() -> tuple[pd.DataFrame | None, pd.DataFrame | None,
             password=os.environ["SNOWFLAKE_PASSWORD"].strip(),
             role=os.getenv("SNOWFLAKE_ROLE", "ACCOUNTADMIN").strip(),
             warehouse=os.getenv("SNOWFLAKE_WAREHOUSE", "GEOPULSE_WH").strip(),
-            database=os.getenv("SNOWFLAKE_DATABASE", "GEOPULSE_DB").strip(),
+            database=os.getenv("GEOPULSE_DB", "GEOPULSE_DB").strip(),
             schema=os.getenv("SNOWFLAKE_SCHEMA", "MARTS").strip(),
         )
         try:
@@ -207,6 +213,7 @@ def get_store_footfall_data(day_type: str = "Weekday") -> pd.DataFrame:
         "zone": ["Central", "East", "South", "North-East", "South-Central", "North"],
         "lat": [26.8467, 26.8500, 26.8128, 26.8820, 26.8318, 26.8765],
         "lon": [80.9462, 80.9990, 80.9014, 80.9862, 80.9196, 80.9570],
+        "catchment_radius_km": [1.4, 1.6, 1.3, 1.2, 1.0, 1.1],
         "base_footfall": [4820, 4390, 3710, 3480, 3290, 2940],
         "avg_dwell_mins": [24.5, 21.0, 16.5, 18.0, 12.5, 19.5],
     })
@@ -354,6 +361,68 @@ def get_clean_merged_dataset(day_type: str = "Weekday") -> pd.DataFrame:
     stores_df["peak_hour"] = peak_hours
     stores_df["peak_hourly_pings"] = peak_pings
     return stores_df.drop(columns=["marker_size", "marker_color"])
+
+
+def run_data_quality_checks(hourly_df: pd.DataFrame, stores_df: pd.DataFrame) -> pd.DataFrame:
+    unique_ids = int(stores_df["store_id"].nunique()) == int(len(stores_df)) if not stores_df.empty else True
+    valid_coords = (
+        bool(stores_df["lat"].between(-90, 90).all() and stores_df["lon"].between(-180, 180).all())
+        if not stores_df.empty else True
+    )
+    non_neg_metrics = (
+        bool((stores_df["estimated_footfall"] >= 0).all() and (stores_df["avg_dwell_mins"] >= 0).all())
+        if not stores_df.empty else True
+    )
+    hourly_complete = bool((hourly_df["gps_pings"] >= 0).all()) if not hourly_df.empty else True
+
+    return pd.DataFrame({
+        "Check": [
+            "Unique Store IDs",
+            "Valid Latitude / Longitude Bounds",
+            "Non-Negative Footfall & Dwell",
+            "Non-Negative Hourly Ping Counts",
+        ],
+        "Result": [
+            "PASS" if unique_ids else "FAIL",
+            "PASS" if valid_coords else "FAIL",
+            "PASS" if non_neg_metrics else "FAIL",
+            "PASS" if hourly_complete else "FAIL",
+        ],
+        "Details": [
+            f"{len(stores_df)} stores validated",
+            "All coordinates within valid WGS84 bounds",
+            "Footfall and dwell values strictly >= 0",
+            f"{len(hourly_df)} hourly intervals checked",
+        ],
+    })
+
+
+def get_executive_brief_markdown(
+    day_type: str,
+    window_mode: str,
+    summary: dict[str, str],
+    zone_df: pd.DataFrame,
+    daypart_df: pd.DataFrame,
+) -> str:
+    top_zone = (
+        f"{zone_df.iloc[0]['zone']} ({int(zone_df.iloc[0]['total_footfall']):,} footfall)"
+        if not zone_df.empty else "N/A"
+    )
+    top_daypart = (
+        f"{daypart_df.sort_values('total_pings', ascending=False).iloc[0]['daypart']}"
+        if not daypart_df.empty else "N/A"
+    )
+    return (
+        f"# GeoPulse Executive Mobility Brief ({day_type})\n\n"
+        f"- **Time Window:** {window_mode}\n"
+        f"- **Window GPS Pings:** {summary['window_pings']}\n"
+        f"- **Peak Activity Hour:** {summary['peak_hour']} ({summary['peak_pings']}, {summary['peak_delta_text']})\n"
+        f"- **Dominant Daypart:** {top_daypart}\n"
+        f"- **Filtered Footfall:** {summary['filtered_footfall']} ({summary['store_count']})\n"
+        f"- **Average Dwell & Engagement:** {summary['avg_dwell']} | {summary['avg_engagement']}\n"
+        f"- **Top Engagement Store:** {summary['top_store']}\n"
+        f"- **Leading Retail Zone:** {top_zone}\n"
+    )
 
 
 def get_mobility_summary(hourly_df: pd.DataFrame, stores_df: pd.DataFrame) -> dict[str, str]:

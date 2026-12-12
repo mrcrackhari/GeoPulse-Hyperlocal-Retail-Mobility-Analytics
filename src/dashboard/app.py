@@ -12,11 +12,13 @@ if str(DASHBOARD_DIR) not in sys.path:
 from data_loader import (
     get_clean_merged_dataset,
     get_daypart_summary,
+    get_executive_brief_markdown,
     get_mobility_summary,
     get_placeholder_hourly_mobility,
     get_store_footfall_data,
     get_zone_summary,
     load_mobility_data,
+    run_data_quality_checks,
 )
 
 
@@ -73,7 +75,7 @@ st.markdown(
 
 def main() -> None:
     st.title("GeoPulse Hyperlocal Retail Mobility Analytics")
-    st.caption("Day 13 Visualization Lead - Daypart Traffic Breakdown & Store Operational Action Matrix")
+    st.caption("Day 14 Visualization Lead - Catchment Density, Quality Checks & Executive Brief Export")
 
     with st.sidebar:
         st.header("Filters")
@@ -126,6 +128,7 @@ def main() -> None:
     summary = get_mobility_summary(hourly_df, stores_df)
     zone_df = get_zone_summary(stores_df)
     daypart_df = get_daypart_summary(hourly_df)
+    qa_df = run_data_quality_checks(hourly_df, stores_df)
 
     st.markdown(f'<div class="status-banner">{source_status}</div>', unsafe_allow_html=True)
     st.markdown(
@@ -202,8 +205,8 @@ def main() -> None:
                     "footfall_rank",
                     "store_name",
                     "zone",
-                    "lat",
-                    "lon",
+                    "catchment_radius_km",
+                    "footfall_density_sqkm",
                     "estimated_footfall",
                     "avg_dwell_mins",
                     "engagement_index",
@@ -264,7 +267,11 @@ def main() -> None:
                 f"{store_meta['avg_dwell_mins']} min",
                 f"{store_meta['dwell_vs_avg_mins']:+.1f}m vs. avg",
             )
-            d_col3.metric("Engagement Index", f"{store_meta['engagement_index']}", f"Zone: {store_zone}")
+            d_col3.metric(
+                "Catchment Density",
+                f"{int(store_meta['footfall_density_sqkm']):,}/km²",
+                f"{store_meta['catchment_radius_km']} km radius",
+            )
             d_col4.metric("Zone Weekend Lift", f"+{store_meta['weekend_lift_pct']}%", str(store_meta["dwell_segment"]))
 
             st.info(f"Recommended Store Action: {store_meta['recommended_action']}")
@@ -340,6 +347,14 @@ def main() -> None:
             """
         )
 
+        brief_md = get_executive_brief_markdown(day_type, window_mode, summary, zone_df, daypart_df)
+        st.download_button(
+            label="Download Executive Mobility Brief (Markdown)",
+            data=brief_md.encode("utf-8"),
+            file_name=f"geopulse_executive_brief_{day_type.lower()}.md",
+            mime="text/markdown",
+        )
+
     with tab_pipeline:
         st.subheader("Snowflake & dbt Pipeline Readiness")
         pipeline_df = pd.DataFrame({
@@ -359,7 +374,7 @@ def main() -> None:
                 "Mart-First Probe Active (Day 11+)",
                 "View Built (Day 3)",
                 "View Built (Day 3)",
-                "Day 13 Daypart Breakdown & Action Matrix Active",
+                "Day 14 Catchment Density & QA Checks Active",
             ],
             "Next Step": [
                 "Populate mart table/view in Snowflake",
@@ -369,6 +384,9 @@ def main() -> None:
             ],
         })
         st.dataframe(pipeline_df, width="stretch", hide_index=True)
+
+        st.subheader("Automated Dataset Quality Checks")
+        st.dataframe(qa_df, width="stretch", hide_index=True)
 
 
 if __name__ == "__main__":
