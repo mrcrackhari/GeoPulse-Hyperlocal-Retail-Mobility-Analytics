@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import math
 import os
 import numpy as np
 import pandas as pd
@@ -82,6 +81,11 @@ def _enrich_store_metrics(df: pd.DataFrame) -> pd.DataFrame:
     area_sqkm = np.pi * np.square(enriched["catchment_radius_km"])
     enriched["footfall_density_sqkm"] = np.round(enriched["estimated_footfall"] / area_sqkm, 0).astype(int)
 
+    max_ff = float(enriched["estimated_footfall"].max()) if not enriched.empty else 1.0
+    ff_norm = enriched["estimated_footfall"] / max(max_ff, 1.0)
+    dwell_headroom = np.clip((30.0 - enriched["avg_dwell_mins"]) / 20.0, 0.2, 1.0)
+    enriched["opportunity_score"] = np.round((0.65 * ff_norm + 0.35 * dwell_headroom) * 100.0, 1)
+
     network_avg_dwell = float(enriched["avg_dwell_mins"].mean()) if not enriched.empty else 0.0
     enriched["dwell_vs_avg_mins"] = np.round(enriched["avg_dwell_mins"] - network_avg_dwell, 1)
     enriched["weekend_lift_pct"] = enriched["zone"].map(
@@ -112,6 +116,7 @@ def _enrich_store_metrics(df: pd.DataFrame) -> pd.DataFrame:
         "dwell_vs_avg_mins",
         "weekend_lift_pct",
         "engagement_index",
+        "opportunity_score",
         "recommended_action",
         "marker_size",
         "marker_color",
@@ -126,7 +131,7 @@ def _fetch_snowflake_layers() -> tuple[pd.DataFrame | None, pd.DataFrame | None,
         "stg_stores_rows": 0,
     }
     if not _has_snowflake_env():
-        return None, None, counts, "Snowflake env vars not set; using Day 14 profile fallback"
+        return None, None, counts, "Snowflake env vars not set; using Day 15 profile fallback"
 
     try:
         import snowflake.connector
@@ -137,7 +142,7 @@ def _fetch_snowflake_layers() -> tuple[pd.DataFrame | None, pd.DataFrame | None,
             password=os.environ["SNOWFLAKE_PASSWORD"].strip(),
             role=os.getenv("SNOWFLAKE_ROLE", "ACCOUNTADMIN").strip(),
             warehouse=os.getenv("SNOWFLAKE_WAREHOUSE", "GEOPULSE_WH").strip(),
-            database=os.getenv("GEOPULSE_DB", "GEOPULSE_DB").strip(),
+            database=os.getenv("SNOWFLAKE_DATABASE", "GEOPULSE_DB").strip(),
             schema=os.getenv("SNOWFLAKE_SCHEMA", "MARTS").strip(),
         )
         try:
@@ -346,6 +351,7 @@ def get_clean_merged_dataset(day_type: str = "Weekday") -> pd.DataFrame:
     stores_df = get_store_footfall_data(day_type=day_type).copy()
     peak_pings: list[int] = []
     peak_hours: list[str] = []
+    evening_shares: list[float] = []
 
     for _, row in stores_df.iterrows():
         s_hourly = get_placeholder_hourly_mobility(
@@ -357,9 +363,15 @@ def get_clean_merged_dataset(day_type: str = "Weekday") -> pd.DataFrame:
         peak_pings.append(int(peak_row["gps_pings"]))
         peak_hours.append(str(peak_row["hour_label"]))
 
+        total_s_pings = float(s_hourly["gps_pings"].sum())
+        eve_s_pings = float(s_hourly[s_hourly["hour"].between(17, 20)]["gps_pings"].sum())
+        eve_pct = round((eve_s_pings / total_s_pings) * 100.0, 1) if total_s_pings > 0 else 0.0
+        evening_shares.append(eve_pct)
+
     stores_df["day_type"] = day_type
     stores_df["peak_hour"] = peak_hours
     stores_df["peak_hourly_pings"] = peak_pings
+    stores_df["evening_peak_share_pct"] = evening_shares
     return stores_df.drop(columns=["marker_size", "marker_color"])
 
 

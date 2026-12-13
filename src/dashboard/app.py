@@ -75,7 +75,7 @@ st.markdown(
 
 def main() -> None:
     st.title("GeoPulse Hyperlocal Retail Mobility Analytics")
-    st.caption("Day 14 Visualization Lead - Catchment Density, Quality Checks & Executive Brief Export")
+    st.caption("Day 15 Visualization Lead - Evening Peak Concentration & Store Opportunity Scoring")
 
     with st.sidebar:
         st.header("Filters")
@@ -129,6 +129,7 @@ def main() -> None:
     zone_df = get_zone_summary(stores_df)
     daypart_df = get_daypart_summary(hourly_df)
     qa_df = run_data_quality_checks(hourly_df, stores_df)
+    merged_clean_df = get_clean_merged_dataset(day_type=day_type)
 
     st.markdown(f'<div class="status-banner">{source_status}</div>', unsafe_allow_html=True)
     st.markdown(
@@ -222,6 +223,14 @@ def main() -> None:
         else:
             st.bar_chart(stores_df.set_index("store_name")[["estimated_footfall", "engagement_index"]], height=290)
 
+            st.subheader("Evening Peak Share (%) & Opportunity Score by Store")
+            peak_conc_df = merged_clean_df[merged_clean_df["store_name"].isin(stores_df["store_name"])]
+            if not peak_conc_df.empty:
+                st.bar_chart(
+                    peak_conc_df.set_index("store_name")[["evening_peak_share_pct", "opportunity_score"]],
+                    height=240,
+                )
+
             st.subheader("Dwell Segment Distribution")
             segment_counts = (
                 stores_df.groupby("dwell_segment", as_index=False)["store_id"]
@@ -234,7 +243,6 @@ def main() -> None:
             display_stores = stores_df.drop(columns=["marker_size", "marker_color"])
             st.dataframe(display_stores, width="stretch", hide_index=True)
 
-            merged_clean_df = get_clean_merged_dataset(day_type=day_type)
             csv_bytes = merged_clean_df.to_csv(index=False).encode("utf-8")
             st.download_button(
                 label="Download Clean Merged Store & Peak Dataset (CSV)",
@@ -255,6 +263,11 @@ def main() -> None:
             )
             store_meta = stores_df[stores_df["store_name"] == drill_store].iloc[0]
             store_zone = str(store_meta["zone"])
+            store_peak_row = merged_clean_df[merged_clean_df["store_name"] == drill_store]
+            eve_share_val = (
+                f"{store_peak_row['evening_peak_share_pct'].iloc[0]}% evening share"
+                if not store_peak_row.empty else str(store_meta["dwell_segment"])
+            )
 
             d_col1, d_col2, d_col3, d_col4 = st.columns(4)
             d_col1.metric(
@@ -268,11 +281,11 @@ def main() -> None:
                 f"{store_meta['dwell_vs_avg_mins']:+.1f}m vs. avg",
             )
             d_col3.metric(
-                "Catchment Density",
-                f"{int(store_meta['footfall_density_sqkm']):,}/km²",
-                f"{store_meta['catchment_radius_km']} km radius",
+                "Opportunity Score",
+                f"{store_meta['opportunity_score']} / 100",
+                f"{int(store_meta['footfall_density_sqkm']):,}/km² density",
             )
-            d_col4.metric("Zone Weekend Lift", f"+{store_meta['weekend_lift_pct']}%", str(store_meta["dwell_segment"]))
+            d_col4.metric("Zone Weekend Lift", f"+{store_meta['weekend_lift_pct']}%", eve_share_val)
 
             st.info(f"Recommended Store Action: {store_meta['recommended_action']}")
 
@@ -337,11 +350,16 @@ def main() -> None:
             f"({daypart_df.sort_values('total_pings', ascending=False).iloc[0]['ping_share_pct']}% share)"
             if not daypart_df.empty else "N/A"
         )
+        top_opp_text = (
+            f"{stores_df.sort_values('opportunity_score', ascending=False).iloc[0]['store_name']} "
+            f"({stores_df.sort_values('opportunity_score', ascending=False).iloc[0]['opportunity_score']}/100)"
+            if not stores_df.empty else "N/A"
+        )
         st.markdown(
             f"""
             * **Active Profile & Window:** `{day_type}` across `{window_mode}` with `{summary["window_pings"]}` total GPS pings and peak hour at `{summary["peak_hour"]}` (`{summary["peak_delta_text"]}`).
             * **Dominant Daypart:** `{top_daypart_text}` captures the largest share of traffic in the selected window.
-            * **Top Engagement Store:** `{summary["top_store"]}` leads engagement in the current view (`{summary["store_count"]}`, average dwell `{summary["avg_dwell"]}`).
+            * **Top Engagement & Opportunity:** `{summary["top_store"]}` leads engagement; highest opportunity score in view is `{top_opp_text}` (`{summary["store_count"]}`, average dwell `{summary["avg_dwell"]}`).
             * **Leading Zone in View:** `{top_zone_text}`.
             * **Documentation File:** Saved at `docs/ed_summary.md` for sprint review and team handoff.
             """
@@ -374,7 +392,7 @@ def main() -> None:
                 "Mart-First Probe Active (Day 11+)",
                 "View Built (Day 3)",
                 "View Built (Day 3)",
-                "Day 14 Catchment Density & QA Checks Active",
+                "Day 15 Peak Concentration & Opportunity Score Active",
             ],
             "Next Step": [
                 "Populate mart table/view in Snowflake",
