@@ -49,3 +49,28 @@
 - **Mid-Review Preparation:** Consolidated all progress notes and prepared the repository for the Mid-Project Review.
 - Reviewed team status (Member 2 & 3 still pending).
 - Pushed final documentation to GitHub to satisfy the 20-day commit discipline.
+
+## Day 11 (Nov 25, 2026)
+- Created `int_cannibalization.sql` intermediate model.
+- Identified unique devices visiting multiple stores to build the cannibalization logic.
+- Ran `dbt run --select int_cannibalization` and verified output in Snowflake.
+
+## Day 12 (Nov 26, 2026)
+- Built `store_cannibalization_metrics.sql` mart model.
+- Calculated the exact overlap percentage (`pct_store_visitors_also_visit_other`) for store pairs.
+- Ran `dbt run --select store_cannibalization_metrics` and verified results in Snowflake.
+
+## Day 13 (Nov 27, 2026)
+- Created `export_dashboard_data.py` in `src/export/`.
+- Script connects to Snowflake, fetches the final `STORE_CANNIBALIZATION_METRICS` table, and exports it as `cannibalization.json` to the `frontend/public/data/` folder for Member 3.
+- Successfully ran the export and confirmed the JSON file was created.
+
+## Day 14 (Nov 28, 2026)
+- Ran final `dbt test` to verify all models (PASS=1).
+- Fixed Git tracking issues with `dbt_project/logs/` and `dbt_project/target/` using `git rm -r --cached`.
+- Updated `.gitignore` to permanently block logs and target folders.
+
+## Day 15 (Nov 29, 2026) - CHECKPOINT 2
+- **Milestone:** Successfully merged `member-1` branch into `main` on GitHub.
+- Verified the pipeline is fully functional using the 100k mock dataset (Member 2's real spatial data still pending).
+- Status: Ready for Week 4 (Airflow Automation & Final Review).
