@@ -68,6 +68,14 @@ def _recommend_store_action(row: pd.Series) -> str:
     return "Targeted Evening Promo & Bundle Offers"
 
 
+def _classify_traffic_profile(evening_share_pct: float) -> str:
+    if evening_share_pct >= 34.0:
+        return "Evening-Heavy Spike"
+    if evening_share_pct >= 28.0:
+        return "Balanced All-Day"
+    return "Steady Off-Peak"
+
+
 def _enrich_store_metrics(df: pd.DataFrame) -> pd.DataFrame:
     enriched = df.copy()
     enriched["dwell_segment"] = np.where(
@@ -131,7 +139,7 @@ def _fetch_snowflake_layers() -> tuple[pd.DataFrame | None, pd.DataFrame | None,
         "stg_stores_rows": 0,
     }
     if not _has_snowflake_env():
-        return None, None, counts, "Snowflake env vars not set; using Day 15 profile fallback"
+        return None, None, counts, "Snowflake env vars not set; using Day 16 profile fallback"
 
     try:
         import snowflake.connector
@@ -247,19 +255,40 @@ def get_daypart_summary(hourly_df: pd.DataFrame) -> pd.DataFrame:
     return grouped.sort_values("daypart").reset_index(drop=True)
 
 
-def get_zone_summary(stores_df: pd.DataFrame) -> pd.DataFrame:
+def get_zone_summary(stores_df: pd.DataFrame, merged_df: pd.DataFrame | None = None) -> pd.DataFrame:
     if stores_df.empty:
         return pd.DataFrame(
-            columns=["zone", "stores", "total_footfall", "footfall_share_pct", "avg_dwell_mins", "avg_engagement_index"]
+            columns=[
+                "zone",
+                "stores",
+                "total_footfall",
+                "footfall_share_pct",
+                "avg_dwell_mins",
+                "avg_engagement_index",
+                "avg_opportunity_score",
+                "avg_evening_peak_share_pct",
+            ]
         )
 
+    working_df = stores_df.copy()
+    if merged_df is not None and not merged_df.empty and "evening_peak_share_pct" in merged_df.columns:
+        working_df = working_df.merge(
+            merged_df[["store_id", "evening_peak_share_pct"]],
+            on="store_id",
+            how="left",
+        )
+    else:
+        working_df["evening_peak_share_pct"] = 0.0
+
     grouped = (
-        stores_df.groupby("zone", as_index=False)
+        working_df.groupby("zone", as_index=False)
         .agg(
             stores=("store_id", "count"),
             total_footfall=("estimated_footfall", "sum"),
             avg_dwell_mins=("avg_dwell_mins", "mean"),
             avg_engagement_index=("engagement_index", "mean"),
+            avg_opportunity_score=("opportunity_score", "mean"),
+            avg_evening_peak_share_pct=("evening_peak_share_pct", "mean"),
         )
         .sort_values("total_footfall", ascending=False)
         .reset_index(drop=True)
@@ -270,6 +299,8 @@ def get_zone_summary(stores_df: pd.DataFrame) -> pd.DataFrame:
     )
     grouped["avg_dwell_mins"] = grouped["avg_dwell_mins"].round(1)
     grouped["avg_engagement_index"] = grouped["avg_engagement_index"].round(1)
+    grouped["avg_opportunity_score"] = grouped["avg_opportunity_score"].round(1)
+    grouped["avg_evening_peak_share_pct"] = grouped["avg_evening_peak_share_pct"].round(1)
     return grouped[[
         "zone",
         "stores",
@@ -277,6 +308,8 @@ def get_zone_summary(stores_df: pd.DataFrame) -> pd.DataFrame:
         "footfall_share_pct",
         "avg_dwell_mins",
         "avg_engagement_index",
+        "avg_opportunity_score",
+        "avg_evening_peak_share_pct",
     ]]
 
 
@@ -372,6 +405,11 @@ def get_clean_merged_dataset(day_type: str = "Weekday") -> pd.DataFrame:
     stores_df["peak_hour"] = peak_hours
     stores_df["peak_hourly_pings"] = peak_pings
     stores_df["evening_peak_share_pct"] = evening_shares
+    stores_df["traffic_profile"] = stores_df["evening_peak_share_pct"].map(_classify_traffic_profile)
+
+    zone_avg_share = stores_df.groupby("zone")["evening_peak_share_pct"].transform("mean")
+    stores_df["peak_vs_zone_pct"] = np.round(stores_df["evening_peak_share_pct"] - zone_avg_share, 1)
+
     return stores_df.drop(columns=["marker_size", "marker_color"])
 
 

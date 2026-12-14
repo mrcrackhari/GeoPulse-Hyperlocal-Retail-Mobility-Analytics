@@ -75,7 +75,7 @@ st.markdown(
 
 def main() -> None:
     st.title("GeoPulse Hyperlocal Retail Mobility Analytics")
-    st.caption("Day 15 Visualization Lead - Evening Peak Concentration & Store Opportunity Scoring")
+    st.caption("Day 16 Visualization Lead - Zone Peak Share Delta, Traffic Rhythm & Rollup Benchmarking")
 
     with st.sidebar:
         st.header("Filters")
@@ -126,10 +126,10 @@ def main() -> None:
         hourly_df = hourly_df[hourly_df["hour"].between(17, 21)].reset_index(drop=True)
 
     summary = get_mobility_summary(hourly_df, stores_df)
-    zone_df = get_zone_summary(stores_df)
+    merged_clean_df = get_clean_merged_dataset(day_type=day_type)
+    zone_df = get_zone_summary(stores_df, merged_df=merged_clean_df)
     daypart_df = get_daypart_summary(hourly_df)
     qa_df = run_data_quality_checks(hourly_df, stores_df)
-    merged_clean_df = get_clean_merged_dataset(day_type=day_type)
 
     st.markdown(f'<div class="status-banner">{source_status}</div>', unsafe_allow_html=True)
     st.markdown(
@@ -268,6 +268,14 @@ def main() -> None:
                 f"{store_peak_row['evening_peak_share_pct'].iloc[0]}% evening share"
                 if not store_peak_row.empty else str(store_meta["dwell_segment"])
             )
+            peak_zone_delta = (
+                f"{store_peak_row['peak_vs_zone_pct'].iloc[0]:+.1f} pts vs. zone"
+                if not store_peak_row.empty else "N/A"
+            )
+            traffic_prof_text = (
+                str(store_peak_row["traffic_profile"].iloc[0])
+                if not store_peak_row.empty else str(store_meta["dwell_segment"])
+            )
 
             d_col1, d_col2, d_col3, d_col4 = st.columns(4)
             d_col1.metric(
@@ -287,7 +295,10 @@ def main() -> None:
             )
             d_col4.metric("Zone Weekend Lift", f"+{store_meta['weekend_lift_pct']}%", eve_share_val)
 
-            st.info(f"Recommended Store Action: {store_meta['recommended_action']}")
+            st.info(
+                f"Traffic Rhythm: {traffic_prof_text} ({peak_zone_delta}) | "
+                f"Recommended Action: {store_meta['recommended_action']}"
+            )
 
             store_hourly = get_placeholder_hourly_mobility(
                 store_filter=drill_store,
@@ -336,7 +347,10 @@ def main() -> None:
         if zone_df.empty:
             st.info("No zone metrics available for the active filter selection.")
         else:
-            st.bar_chart(zone_df.set_index("zone")[["total_footfall", "avg_engagement_index"]], height=290)
+            st.bar_chart(
+                zone_df.set_index("zone")[["total_footfall", "avg_engagement_index", "avg_opportunity_score"]],
+                height=290,
+            )
             st.dataframe(zone_df, width="stretch", hide_index=True)
 
     with tab_eda:
@@ -392,7 +406,7 @@ def main() -> None:
                 "Mart-First Probe Active (Day 11+)",
                 "View Built (Day 3)",
                 "View Built (Day 3)",
-                "Day 15 Peak Concentration & Opportunity Score Active",
+                "Day 16 Zone Peak Delta & Traffic Rhythm Active",
             ],
             "Next Step": [
                 "Populate mart table/view in Snowflake",
