@@ -99,6 +99,9 @@ def _enrich_store_metrics(df: pd.DataFrame) -> pd.DataFrame:
     enriched["weekend_lift_pct"] = enriched["zone"].map(
         lambda z: round((ZONE_PROFILES.get(str(z), {}).get("weekend_boost", 1.10) - 1.0) * 100.0, 1)
     )
+    lift_norm = np.clip((enriched["weekend_lift_pct"] + 10.0) / 35.0, 0.0, 1.0) * 100.0
+    enriched["priority_score"] = np.round(0.75 * enriched["opportunity_score"] + 0.25 * lift_norm, 1)
+
     enriched["recommended_action"] = enriched.apply(_recommend_store_action, axis=1)
     enriched = enriched.sort_values("estimated_footfall", ascending=False).reset_index(drop=True)
     enriched["footfall_rank"] = enriched.index + 1
@@ -125,6 +128,7 @@ def _enrich_store_metrics(df: pd.DataFrame) -> pd.DataFrame:
         "weekend_lift_pct",
         "engagement_index",
         "opportunity_score",
+        "priority_score",
         "recommended_action",
         "marker_size",
         "marker_color",
@@ -139,7 +143,7 @@ def _fetch_snowflake_layers() -> tuple[pd.DataFrame | None, pd.DataFrame | None,
         "stg_stores_rows": 0,
     }
     if not _has_snowflake_env():
-        return None, None, counts, "Snowflake env vars not set; using Day 16 profile fallback"
+        return None, None, counts, "Snowflake env vars not set; using Day 17 profile fallback"
 
     try:
         import snowflake.connector
@@ -232,6 +236,34 @@ def get_store_footfall_data(day_type: str = "Weekday") -> pd.DataFrame:
     })
     raw_df["estimated_footfall"] = np.round(raw_df["base_footfall"] * weekend_factor).astype(int)
     return _enrich_store_metrics(raw_df)
+
+
+def get_weekday_vs_weekend_store_comparison(stores_df: pd.DataFrame) -> pd.DataFrame:
+    if stores_df.empty:
+        return pd.DataFrame(
+            columns=["store_name", "zone", "weekday_footfall", "weekend_footfall", "footfall_delta", "weekend_lift_pct"]
+        )
+
+    wkday_df = get_store_footfall_data("Weekday")[["store_id", "estimated_footfall"]].rename(
+        columns={"estimated_footfall": "weekday_footfall"}
+    )
+    wkend_df = get_store_footfall_data("Weekend")[["store_id", "estimated_footfall"]].rename(
+        columns={"estimated_footfall": "weekend_footfall"}
+    )
+    merged = (
+        stores_df[["store_id", "store_name", "zone", "weekend_lift_pct"]]
+        .merge(wkday_df, on="store_id", how="left")
+        .merge(wkend_df, on="store_id", how="left")
+    )
+    merged["footfall_delta"] = merged["weekend_footfall"] - merged["weekday_footfall"]
+    return merged[[
+        "store_name",
+        "zone",
+        "weekday_footfall",
+        "weekend_footfall",
+        "footfall_delta",
+        "weekend_lift_pct",
+    ]]
 
 
 def get_daypart_summary(hourly_df: pd.DataFrame) -> pd.DataFrame:
