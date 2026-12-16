@@ -74,3 +74,15 @@
 - **Milestone:** Successfully merged `member-1` branch into `main` on GitHub.
 - Verified the pipeline is fully functional using the 100k mock dataset (Member 2's real spatial data still pending).
 - Status: Ready for Week 4 (Airflow Automation & Final Review).
+
+## Day 16 (Nov 30, 2026)
+- Created `airflow/dags/airflow_dag.py` with 5 tasks: generate → load → dbt run → dbt test → export.
+- Created `airflow/Dockerfile` (Java 17 + pipeline requirements + dbt virtualenv).
+- Created `docker-compose.yml` in root for Airflow webserver, scheduler, and postgres.
+- DAG includes `retries: 2` and `retry_delay: timedelta(minutes=5)`.
+
+## Day 17 (Dec 1, 2026)
+- Verified DAG `schedule_interval='@daily'` and `catchup=False`.
+- Confirmed all load scripts are idempotent (drop table before insert).
+- Confirmed export script overwrites `cannibalization.json` safely.
+- Ready for full DAG run and deployment docs.
