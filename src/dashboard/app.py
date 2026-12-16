@@ -15,6 +15,7 @@ from data_loader import (
     get_executive_brief_markdown,
     get_mobility_summary,
     get_placeholder_hourly_mobility,
+    get_rollout_tier_summary,
     get_store_footfall_data,
     get_weekday_vs_weekend_store_comparison,
     get_zone_summary,
@@ -76,7 +77,7 @@ st.markdown(
 
 def main() -> None:
     st.title("GeoPulse Hyperlocal Retail Mobility Analytics")
-    st.caption("Day 17 Visualization Lead - Weekday vs. Weekend Store Lift & Priority Ranking")
+    st.caption("Day 18 Visualization Lead - Rollout Tier Classification & Peak Staffing Allocation")
 
     with st.sidebar:
         st.header("Filters")
@@ -131,6 +132,7 @@ def main() -> None:
     zone_df = get_zone_summary(stores_df, merged_df=merged_clean_df)
     daypart_df = get_daypart_summary(hourly_df)
     wk_compare_df = get_weekday_vs_weekend_store_comparison(stores_df)
+    tier_df = get_rollout_tier_summary(stores_df)
     qa_df = run_data_quality_checks(hourly_df, stores_df)
 
     st.markdown(f'<div class="status-banner">{source_status}</div>', unsafe_allow_html=True)
@@ -229,6 +231,10 @@ def main() -> None:
         else:
             st.bar_chart(stores_df.set_index("store_name")[["estimated_footfall", "engagement_index"]], height=290)
 
+            st.subheader("Rollout Tier Summary & Peak Staffing Allocation")
+            if not tier_df.empty:
+                st.dataframe(tier_df, width="stretch", hide_index=True)
+
             st.subheader("Evening Peak Share (%) & Opportunity Score by Store")
             peak_conc_df = merged_clean_df[merged_clean_df["store_name"].isin(stores_df["store_name"])]
             if not peak_conc_df.empty:
@@ -295,11 +301,15 @@ def main() -> None:
                 f"{store_meta['dwell_vs_avg_mins']:+.1f}m vs. avg",
             )
             d_col3.metric(
-                "Priority Score",
+                "Priority & Tier",
                 f"{store_meta['priority_score']} / 100",
-                f"Opp: {store_meta['opportunity_score']}",
+                str(store_meta["rollout_tier"]),
             )
-            d_col4.metric("Zone Weekend Lift", f"+{store_meta['weekend_lift_pct']}%", eve_share_val)
+            d_col4.metric(
+                "Peak Floor Staff",
+                f"{int(store_meta['recommended_peak_staff'])} staff",
+                eve_share_val,
+            )
 
             st.info(
                 f"Traffic Rhythm: {traffic_prof_text} ({peak_zone_delta}) | "
@@ -372,20 +382,20 @@ def main() -> None:
         )
         top_opp_text = (
             f"{stores_df.sort_values('priority_score', ascending=False).iloc[0]['store_name']} "
-            f"(priority {stores_df.sort_values('priority_score', ascending=False).iloc[0]['priority_score']}/100)"
+            f"({stores_df.sort_values('priority_score', ascending=False).iloc[0]['rollout_tier']})"
             if not stores_df.empty else "N/A"
         )
         st.markdown(
             f"""
             * **Active Profile & Window:** `{day_type}` across `{window_mode}` with `{summary["window_pings"]}` total GPS pings and peak hour at `{summary["peak_hour"]}` (`{summary["peak_delta_text"]}`).
             * **Dominant Daypart:** `{top_daypart_text}` captures the largest share of traffic in the selected window.
-            * **Top Engagement & Priority:** `{summary["top_store"]}` leads engagement; top rollout priority in view is `{top_opp_text}` (`{summary["store_count"]}`, average dwell `{summary["avg_dwell"]}`).
+            * **Top Engagement & Rollout Cohort:** `{summary["top_store"]}` leads engagement; top rollout priority in view is `{top_opp_text}` (`{summary["store_count"]}`, average dwell `{summary["avg_dwell"]}`).
             * **Leading Zone in View:** `{top_zone_text}`.
             * **Documentation File:** Saved at `docs/ed_summary.md` for sprint review and team handoff.
             """
         )
 
-        brief_md = get_executive_brief_markdown(day_type, window_mode, summary, zone_df, daypart_df)
+        brief_md = get_executive_brief_markdown(day_type, window_mode, summary, zone_df, daypart_df, tier_df)
         st.download_button(
             label="Download Executive Mobility Brief (Markdown)",
             data=brief_md.encode("utf-8"),
@@ -412,7 +422,7 @@ def main() -> None:
                 "Mart-First Probe Active (Day 11+)",
                 "View Built (Day 3)",
                 "View Built (Day 3)",
-                "Day 17 Weekend Lift Comparison & Priority Score Active",
+                "Day 18 Rollout Tiers & Peak Staffing Active",
             ],
             "Next Step": [
                 "Populate mart table/view in Snowflake",

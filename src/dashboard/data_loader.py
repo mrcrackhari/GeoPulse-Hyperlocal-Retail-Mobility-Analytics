@@ -76,6 +76,14 @@ def _classify_traffic_profile(evening_share_pct: float) -> str:
     return "Steady Off-Peak"
 
 
+def _assign_rollout_tier(priority_score: float) -> str:
+    if priority_score >= 72.0:
+        return "Tier 1: Immediate Pilot"
+    if priority_score >= 58.0:
+        return "Tier 2: Wave 2 Expansion"
+    return "Tier 3: Monitor & Optimize"
+
+
 def _enrich_store_metrics(df: pd.DataFrame) -> pd.DataFrame:
     enriched = df.copy()
     enriched["dwell_segment"] = np.where(
@@ -101,6 +109,11 @@ def _enrich_store_metrics(df: pd.DataFrame) -> pd.DataFrame:
     )
     lift_norm = np.clip((enriched["weekend_lift_pct"] + 10.0) / 35.0, 0.0, 1.0) * 100.0
     enriched["priority_score"] = np.round(0.75 * enriched["opportunity_score"] + 0.25 * lift_norm, 1)
+    enriched["rollout_tier"] = enriched["priority_score"].map(_assign_rollout_tier)
+
+    base_staff = np.ceil(enriched["estimated_footfall"] / 550.0)
+    dwell_staff_bonus = np.where(enriched["avg_dwell_mins"] >= 20.0, 2, np.where(enriched["avg_dwell_mins"] >= 16.0, 1, 0))
+    enriched["recommended_peak_staff"] = (base_staff + dwell_staff_bonus).astype(int)
 
     enriched["recommended_action"] = enriched.apply(_recommend_store_action, axis=1)
     enriched = enriched.sort_values("estimated_footfall", ascending=False).reset_index(drop=True)
@@ -129,6 +142,8 @@ def _enrich_store_metrics(df: pd.DataFrame) -> pd.DataFrame:
         "engagement_index",
         "opportunity_score",
         "priority_score",
+        "rollout_tier",
+        "recommended_peak_staff",
         "recommended_action",
         "marker_size",
         "marker_color",
@@ -143,7 +158,7 @@ def _fetch_snowflake_layers() -> tuple[pd.DataFrame | None, pd.DataFrame | None,
         "stg_stores_rows": 0,
     }
     if not _has_snowflake_env():
-        return None, None, counts, "Snowflake env vars not set; using Day 17 profile fallback"
+        return None, None, counts, "Snowflake env vars not set; using Day 18 profile fallback"
 
     try:
         import snowflake.connector
@@ -236,6 +251,27 @@ def get_store_footfall_data(day_type: str = "Weekday") -> pd.DataFrame:
     })
     raw_df["estimated_footfall"] = np.round(raw_df["base_footfall"] * weekend_factor).astype(int)
     return _enrich_store_metrics(raw_df)
+
+
+def get_rollout_tier_summary(stores_df: pd.DataFrame) -> pd.DataFrame:
+    if stores_df.empty:
+        return pd.DataFrame(
+            columns=["rollout_tier", "stores", "total_footfall", "avg_priority_score", "total_peak_staff"]
+        )
+
+    grouped = (
+        stores_df.groupby("rollout_tier", as_index=False)
+        .agg(
+            stores=("store_id", "count"),
+            total_footfall=("estimated_footfall", "sum"),
+            avg_priority_score=("priority_score", "mean"),
+            total_peak_staff=("recommended_peak_staff", "sum"),
+        )
+        .sort_values("rollout_tier")
+        .reset_index(drop=True)
+    )
+    grouped["avg_priority_score"] = grouped["avg_priority_score"].round(1)
+    return grouped
 
 
 def get_weekday_vs_weekend_store_comparison(stores_df: pd.DataFrame) -> pd.DataFrame:
@@ -485,6 +521,7 @@ def get_executive_brief_markdown(
     summary: dict[str, str],
     zone_df: pd.DataFrame,
     daypart_df: pd.DataFrame,
+    tier_df: pd.DataFrame | None = None,
 ) -> str:
     top_zone = (
         f"{zone_df.iloc[0]['zone']} ({int(zone_df.iloc[0]['total_footfall']):,} footfall)"
@@ -493,6 +530,11 @@ def get_executive_brief_markdown(
     top_daypart = (
         f"{daypart_df.sort_values('total_pings', ascending=False).iloc[0]['daypart']}"
         if not daypart_df.empty else "N/A"
+    )
+    tier_line = (
+        f"{tier_df.iloc[0]['rollout_tier']} ({int(tier_df.iloc[0]['stores'])} stores, "
+        f"{int(tier_df.iloc[0]['total_peak_staff'])} peak staff)"
+        if tier_df is not None and not tier_df.empty else "N/A"
     )
     return (
         f"# GeoPulse Executive Mobility Brief ({day_type})\n\n"
@@ -504,6 +546,7 @@ def get_executive_brief_markdown(
         f"- **Average Dwell & Engagement:** {summary['avg_dwell']} | {summary['avg_engagement']}\n"
         f"- **Top Engagement Store:** {summary['top_store']}\n"
         f"- **Leading Retail Zone:** {top_zone}\n"
+        f"- **Lead Rollout Cohort:** {tier_line}\n"
     )
 
 
