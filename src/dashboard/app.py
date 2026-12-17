@@ -15,6 +15,7 @@ from data_loader import (
     get_executive_brief_markdown,
     get_mobility_summary,
     get_placeholder_hourly_mobility,
+    get_release_readiness_summary,
     get_rollout_tier_summary,
     get_store_footfall_data,
     get_weekday_vs_weekend_store_comparison,
@@ -77,7 +78,7 @@ st.markdown(
 
 def main() -> None:
     st.title("GeoPulse Hyperlocal Retail Mobility Analytics")
-    st.caption("Day 18 Visualization Lead - Rollout Tier Classification & Peak Staffing Allocation")
+    st.caption("Day 19 Visualization Lead - Mart Resilience, Release Hardening & Demo Readiness")
 
     with st.sidebar:
         st.header("Filters")
@@ -134,6 +135,7 @@ def main() -> None:
     wk_compare_df = get_weekday_vs_weekend_store_comparison(stores_df)
     tier_df = get_rollout_tier_summary(stores_df)
     qa_df = run_data_quality_checks(hourly_df, stores_df)
+    readiness_df = get_release_readiness_summary(source_status, stores_df, qa_df)
 
     st.markdown(f'<div class="status-banner">{source_status}</div>', unsafe_allow_html=True)
     st.markdown(
@@ -419,19 +421,22 @@ def main() -> None:
                 len(stores_df),
             ],
             "Status": [
-                "Mart-First Probe Active (Day 11+)",
+                "Mart-First Probe & Schema Guard Active",
                 "View Built (Day 3)",
                 "View Built (Day 3)",
-                "Day 18 Rollout Tiers & Peak Staffing Active",
+                "Day 19 Mart Resilience & Demo Readiness Active",
             ],
             "Next Step": [
                 "Populate mart table/view in Snowflake",
                 "Query live pings when loaded",
                 "Query live stores when loaded",
-                "Validate live mart metrics end-to-end",
+                "Run Day 19/20 final verification & handoff",
             ],
         })
         st.dataframe(pipeline_df, width="stretch", hide_index=True)
+
+        st.subheader("Day 19 Release & Demo Readiness")
+        st.dataframe(readiness_df, width="stretch", hide_index=True)
 
         st.subheader("Automated Dataset Quality Checks")
         st.dataframe(qa_df, width="stretch", hide_index=True)

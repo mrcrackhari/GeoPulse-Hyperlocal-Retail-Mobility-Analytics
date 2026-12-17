@@ -112,7 +112,9 @@ def _enrich_store_metrics(df: pd.DataFrame) -> pd.DataFrame:
     enriched["rollout_tier"] = enriched["priority_score"].map(_assign_rollout_tier)
 
     base_staff = np.ceil(enriched["estimated_footfall"] / 550.0)
-    dwell_staff_bonus = np.where(enriched["avg_dwell_mins"] >= 20.0, 2, np.where(enriched["avg_dwell_mins"] >= 16.0, 1, 0))
+    dwell_staff_bonus = np.where(
+        enriched["avg_dwell_mins"] >= 20.0, 2, np.where(enriched["avg_dwell_mins"] >= 16.0, 1, 0)
+    )
     enriched["recommended_peak_staff"] = (base_staff + dwell_staff_bonus).astype(int)
 
     enriched["recommended_action"] = enriched.apply(_recommend_store_action, axis=1)
@@ -158,7 +160,7 @@ def _fetch_snowflake_layers() -> tuple[pd.DataFrame | None, pd.DataFrame | None,
         "stg_stores_rows": 0,
     }
     if not _has_snowflake_env():
-        return None, None, counts, "Snowflake env vars not set; using Day 18 profile fallback"
+        return None, None, counts, "Snowflake env vars not set; using Day 19 profile fallback"
 
     try:
         import snowflake.connector
@@ -412,7 +414,7 @@ def load_mobility_data(
     min_dwell_mins: float = 0.0,
     day_type: str = "Weekday",
 ) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, int], str]:
-    _, _, layer_counts, sf_msg = _fetch_snowflake_layers()
+    mart_df, _, layer_counts, sf_msg = _fetch_snowflake_layers()
 
     hourly_df = get_placeholder_hourly_mobility(
         store_filter=store_filter,
@@ -420,6 +422,14 @@ def load_mobility_data(
         day_type=day_type,
     )
     stores_df = get_store_footfall_data(day_type=day_type).copy()
+
+    if mart_df is not None and not mart_df.empty:
+        required_cols = {"store_id", "store_name", "zone", "lat", "lon", "estimated_footfall", "avg_dwell_mins"}
+        if required_cols.issubset(set(mart_df.columns)):
+            live_stores = mart_df.copy()
+            if "catchment_radius_km" not in live_stores.columns:
+                live_stores["catchment_radius_km"] = 1.2
+            stores_df = _enrich_store_metrics(live_stores)
 
     if zone_filter != "All Zones":
         stores_df = stores_df[stores_df["zone"] == zone_filter]
@@ -511,6 +521,30 @@ def run_data_quality_checks(hourly_df: pd.DataFrame, stores_df: pd.DataFrame) ->
             "All coordinates within valid WGS84 bounds",
             "Footfall and dwell values strictly >= 0",
             f"{len(hourly_df)} hourly intervals checked",
+        ],
+    })
+
+
+def get_release_readiness_summary(source_status: str, stores_df: pd.DataFrame, qa_df: pd.DataFrame) -> pd.DataFrame:
+    all_qa_pass = bool((qa_df["Result"] == "PASS").all()) if not qa_df.empty else True
+    return pd.DataFrame({
+        "Workstream": [
+            "Target Branch & Role",
+            "Dashboard UI & Multi-Tab Suite",
+            "Data Layer & Mart Resilience",
+            "Data Quality & Export Readiness",
+        ],
+        "State": [
+            "member-3-Dashboard-and-Visualization (Member 3)",
+            "7 Tabs Active (Overview, Map, Stores, Deep-Dive, Zones, EDA, Pipeline)",
+            source_status.split("|")[0].strip(),
+            "READY FOR DAY 20 SIGN-OFF" if all_qa_pass else "REVIEW REQUIRED",
+        ],
+        "Coverage": [
+            "GeoPulse Hyperlocal Retail Mobility Analytics",
+            f"{len(stores_df)} stores in current filter view",
+            "Live Snowflake MARTS/RAW probe + resilient profile fallback",
+            "CSV merged export + Markdown executive brief active",
         ],
     })
 
