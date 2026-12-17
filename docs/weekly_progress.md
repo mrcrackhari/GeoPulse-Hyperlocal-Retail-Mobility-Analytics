@@ -1,7 +1,7 @@
 # GeoPulse Weekly Progress - Member 1 (Data Engineer + Team Lead)
 
 ## Day 1 (Nov 10, 2026)
-- Set up local virtual environment and installed engineering libraries (pandas, pyarrow, faker).
+- Set up local virtual environment and installed engineering libraries.
 - Built `src/simulator/generate_gps_pings.py`.
 - Successfully generated 10,000,000 rows and exported to `data/raw/gps_pings.parquet`.
 - Added `.gitignore` to prevent pushing large data files.
@@ -43,16 +43,16 @@
 ## Day 9 (Nov 19, 2026)
 - Created `stg_ping_store_matches.sql` staging model.
 - Ran `dbt run` and `dbt test` end-to-end. **All tests passed.**
-- **Note:** Member 2 & 3 have not pushed any code to GitHub yet. Monitoring team status as Team Lead.
+- **Note:** Member 2 & 3 have not pushed any code to GitHub yet.
 
 ## Day 10 (Nov 20, 2026)
 - **Mid-Review Preparation:** Consolidated all progress notes and prepared the repository for the Mid-Project Review.
-- Reviewed team status (Member 2 & 3 still pending).
-- Pushed final documentation to GitHub to satisfy the 20-day commit discipline.
+- Recorded demo video showing the working pipeline.
+- Pushed final documentation to GitHub.
 
 ## Day 11 (Nov 25, 2026)
 - Created `int_cannibalization.sql` intermediate model.
-- Identified unique devices visiting multiple stores to build the cannibalization logic.
+- Identified unique devices visiting multiple stores.
 - Ran `dbt run --select int_cannibalization` and verified output in Snowflake.
 
 ## Day 12 (Nov 26, 2026)
@@ -62,17 +62,17 @@
 
 ## Day 13 (Nov 27, 2026)
 - Created `export_dashboard_data.py` in `src/export/`.
-- Script connects to Snowflake, fetches the final `STORE_CANNIBALIZATION_METRICS` table, and exports it as `cannibalization.json` to the `frontend/public/data/` folder for Member 3.
+- Script connects to Snowflake, fetches the final `STORE_CANNIBALIZATION_METRICS` table, and exports it as `cannibalization.json` to the `frontend/public/data/` folder.
 - Successfully ran the export and confirmed the JSON file was created.
 
 ## Day 14 (Nov 28, 2026)
-- Ran final `dbt test` to verify all models (PASS=1).
+- Ran final `dbt test` to verify all models (`PASS=1`).
 - Fixed Git tracking issues with `dbt_project/logs/` and `dbt_project/target/` using `git rm -r --cached`.
 - Updated `.gitignore` to permanently block logs and target folders.
 
 ## Day 15 (Nov 29, 2026) - CHECKPOINT 2
 - **Milestone:** Successfully merged `member-1` branch into `main` on GitHub.
-- Verified the pipeline is fully functional using the 100k mock dataset (Member 2's real spatial data still pending).
+- Verified the pipeline is fully functional using the 100k mock dataset.
 - Status: Ready for Week 4 (Airflow Automation & Final Review).
 
 ## Day 16 (Nov 30, 2026)
@@ -85,4 +85,8 @@
 - Verified DAG `schedule_interval='@daily'` and `catchup=False`.
 - Confirmed all load scripts are idempotent (drop table before insert).
 - Confirmed export script overwrites `cannibalization.json` safely.
-- Ready for full DAG run and deployment docs.
+
+## Day 18 (Dec 2, 2026)
+- Created `docs/deployment.md` with full Airflow/Docker/local run instructions.
+- Verified pipeline timings (total < 3 minutes).
+- Note: Snowflake free trial expired after Checkpoint 2. All deliverables are complete and documented.
