@@ -160,7 +160,7 @@ def _fetch_snowflake_layers() -> tuple[pd.DataFrame | None, pd.DataFrame | None,
         "stg_stores_rows": 0,
     }
     if not _has_snowflake_env():
-        return None, None, counts, "Snowflake env vars not set; using Day 19 profile fallback"
+        return None, None, counts, "Snowflake env vars not set; using Day 20 profile fallback"
 
     try:
         import snowflake.connector
@@ -538,13 +538,39 @@ def get_release_readiness_summary(source_status: str, stores_df: pd.DataFrame, q
             "member-3-Dashboard-and-Visualization (Member 3)",
             "7 Tabs Active (Overview, Map, Stores, Deep-Dive, Zones, EDA, Pipeline)",
             source_status.split("|")[0].strip(),
-            "READY FOR DAY 20 SIGN-OFF" if all_qa_pass else "REVIEW REQUIRED",
+            "FINAL SPRINT COMPLETE (DAY 20/20)" if all_qa_pass else "REVIEW REQUIRED",
         ],
         "Coverage": [
             "GeoPulse Hyperlocal Retail Mobility Analytics",
             f"{len(stores_df)} stores in current filter view",
             "Live Snowflake MARTS/RAW probe + resilient profile fallback",
             "CSV merged export + Markdown executive brief active",
+        ],
+    })
+
+
+def get_sprint_delivery_manifest() -> pd.DataFrame:
+    return pd.DataFrame({
+        "Sprint Phase": [
+            "Days 1-3 (Foundation)",
+            "Days 4-10 (Core Dashboard & EDA)",
+            "Days 11-13 (Mart Probe & Dayparts)",
+            "Days 14-18 (Density, Scoring & Tiers)",
+            "Days 19-20 (Hardening & Sign-Off)",
+        ],
+        "Deliverable": [
+            "Branch setup, Snowflake/dbt layer alignment & staging views",
+            "Dark glassmorphism UI, KPIs, hotspot map, drill-down & docs/ed_summary.md",
+            "Mart-first loader probe, peak delta, daypart breakdown & action matrix",
+            "Catchment density, QA checks, opportunity/priority scores & staffing tiers",
+            "Mart schema guard, executive brief export & 20-day sprint completion",
+        ],
+        "Status": [
+            "Completed",
+            "Completed",
+            "Completed",
+            "Completed",
+            "Completed (Day 20)",
         ],
     })
 
