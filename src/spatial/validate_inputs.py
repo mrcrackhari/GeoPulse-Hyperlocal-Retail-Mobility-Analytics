@@ -607,3 +607,43 @@ def main(argv: Optional[list] = None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+
+def validate_coordinate_bounds(
+    df,
+    lat_col: str = "lat",
+    lon_col: str = "lon",
+    india_bbox: tuple[float, float, float, float] = (6.0, 38.0, 68.0, 98.0),
+) -> dict:
+    """Validate that lat/lon columns contain no nulls/NaNs and sit within bounds.
+
+    Returns a summary dict of invalid counts so callers can fail fast or audit.
+    """
+    import math
+
+    lat_min, lat_max, lon_min, lon_max = india_bbox
+    total = len(df)
+    null_or_nan = 0
+    out_of_global = 0
+    out_of_india = 0
+
+    for lat, lon in zip(df[lat_col].tolist(), df[lon_col].tolist()):
+        if (
+            lat is None
+            or lon is None
+            or (isinstance(lat, float) and math.isnan(lat))
+            or (isinstance(lon, float) and math.isnan(lon))
+        ):
+            null_or_nan += 1
+            continue
+        if not (-90.0 <= lat <= 90.0 and -180.0 <= lon <= 180.0):
+            out_of_global += 1
+        elif not (lat_min <= lat <= lat_max and lon_min <= lon <= lon_max):
+            out_of_india += 1
+
+    return {
+        "total_rows": total,
+        "null_or_nan": null_or_nan,
+        "out_of_global": out_of_global,
+        "out_of_india": out_of_india,
+        "valid": (null_or_nan == 0 and out_of_global == 0 and out_of_india == 0),
+    }

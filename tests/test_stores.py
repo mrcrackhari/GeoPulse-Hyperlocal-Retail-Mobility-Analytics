@@ -416,3 +416,31 @@ def test_cli_exit_codes(tmp_path):
     assert gs.main(["--out-dir", str(tmp_path), "--n-stores", "50"]) == 0
     assert (tmp_path / "stores.csv").exists()
     assert gs.main(["--out-dir", str(tmp_path), "--n-stores", "1"]) == 1     # generator error -> exit 1
+def test_validate_coordinate_bounds_happy_path():
+    import pandas as pd
+    from src.spatial.validate_inputs import validate_coordinate_bounds
+
+    df = pd.DataFrame({
+        "lat": [26.4499, 28.6139, 19.0760],
+        "lon": [80.3319, 77.2090, 72.8777],
+    })
+    report = validate_coordinate_bounds(df)
+    assert report["valid"] is True
+    assert report["null_or_nan"] == 0
+    assert report["out_of_global"] == 0
+    assert report["out_of_india"] == 0
+
+
+def test_validate_coordinate_bounds_catches_invalid_rows():
+    import pandas as pd
+    from src.spatial.validate_inputs import validate_coordinate_bounds
+
+    df = pd.DataFrame({
+        "lat": [26.4499, None, 95.0, 51.5074],
+        "lon": [80.3319, 77.2090, 72.8777, -0.1278],
+    })
+    report = validate_coordinate_bounds(df)
+    assert report["valid"] is False
+    assert report["null_or_nan"] == 1
+    assert report["out_of_global"] == 1
+    assert report["out_of_india"] == 1
