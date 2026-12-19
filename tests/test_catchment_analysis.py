@@ -79,4 +79,34 @@ def test_skip_planted_assert_flag(tmp_path):
 
 def test_cli_fails_fast_on_missing_file(tmp_path):
     assert ca.main(["--matches", str(tmp_path / "missing.parquet")]) == 1
-    
+def test_compute_cannibalization_matrix_overlap_shares():
+    import pandas as pd
+    from src.spatial.catchment_analysis import compute_cannibalization_matrix
+
+    matches = pd.DataFrame([
+        {"device_id": "d1", "ts": "2026-11-01T10:00:00", "store_id": "S1"},
+        {"device_id": "d1", "ts": "2026-11-01T10:00:00", "store_id": "S2"},
+        {"device_id": "d2", "ts": "2026-11-01T11:00:00", "store_id": "S1"},
+        {"device_id": "d3", "ts": "2026-11-01T12:00:00", "store_id": "S2"},
+        {"device_id": "d4", "ts": "2026-11-01T13:00:00", "store_id": "S2"},
+    ])
+    res = compute_cannibalization_matrix(matches)
+    assert len(res) == 1
+    row = res.iloc[0]
+    assert row["store_a"] == "S1"
+    assert row["store_b"] == "S2"
+    assert int(row["shared_pings"]) == 1
+    assert row["share_of_store_a_pct"] == 50.0   # 1 of 2 pings
+    assert row["share_of_store_b_pct"] == 33.33  # 1 of 3 pings
+
+
+def test_compute_cannibalization_matrix_no_overlap():
+    import pandas as pd
+    from src.spatial.catchment_analysis import compute_cannibalization_matrix
+
+    matches = pd.DataFrame([
+        {"device_id": "d1", "ts": "2026-11-01T10:00:00", "store_id": "S1"},
+        {"device_id": "d2", "ts": "2026-11-01T11:00:00", "store_id": "S2"},
+    ])
+    res = compute_cannibalization_matrix(matches)
+    assert res.empty

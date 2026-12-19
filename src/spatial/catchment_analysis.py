@@ -323,3 +323,58 @@ def main(argv: Optional[list] = None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+def compute_cannibalization_matrix(matches_df, ping_key: tuple[str, str] = ("device_id", "ts")):
+    """Compute pairwise store overlap counts and cannibalization share percentages.
+
+    Expects a DataFrame containing `store_id` and `ping_key` columns.
+    Returns a DataFrame with columns:
+      - store_a, store_b: ordered store pair (store_a < store_b)
+      - shared_pings: distinct pings falling inside both store catchments
+      - share_of_store_a_pct: % of store_a's total pings shared with store_b
+      - share_of_store_b_pct: % of store_b's total pings shared with store_a
+    """
+    import pandas as pd
+
+    if matches_df.empty:
+        return pd.DataFrame(
+            columns=[
+                "store_a",
+                "store_b",
+                "shared_pings",
+                "share_of_store_a_pct",
+                "share_of_store_b_pct",
+            ]
+        )
+
+    dedup = matches_df[[*ping_key, "store_id"]].drop_duplicates()
+    store_totals = dedup.groupby("store_id").size().to_dict()
+
+    paired = dedup.merge(dedup, on=list(ping_key), suffixes=("_a", "_b"))
+    paired = paired[paired["store_id_a"] < paired["store_id_b"]]
+
+    if paired.empty:
+        return pd.DataFrame(
+            columns=[
+                "store_a",
+                "store_b",
+                "shared_pings",
+                "share_of_store_a_pct",
+                "share_of_store_b_pct",
+            ]
+        )
+
+    overlaps = (
+        paired.groupby(["store_id_a", "store_id_b"])
+        .size()
+        .reset_index(name="shared_pings")
+        .rename(columns={"store_id_a": "store_a", "store_id_b": "store_b"})
+    )
+
+    overlaps["share_of_store_a_pct"] = (
+        overlaps["shared_pings"] / overlaps["store_a"].map(store_totals) * 100.0
+    ).round(2)
+    overlaps["share_of_store_b_pct"] = (
+        overlaps["shared_pings"] / overlaps["store_b"].map(store_totals) * 100.0
+    ).round(2)
+
+    return overlaps.sort_values("shared_pings", ascending=False).reset_index(drop=True)
